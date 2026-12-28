@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Legacy LSPosed swaps "android" <-> "system": "android" maps to "system" (Android 系统 / system_server) -->
+    <string-array name="xposedscope">
+        <item>android</item>
+    </string-array>
+</resources>
