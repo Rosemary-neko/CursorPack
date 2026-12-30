@@ -595,6 +595,11 @@ abstract final class AppGlyphs {
     ], role: GlyphRole.line),
   ]);
 
+  /// Empty selection circle (radio off).
+  static const radioEmpty = Glyph([
+    GlyphCircle(12, 12, 8.6, role: GlyphRole.line),
+  ]);
+
   static const checkCircle = Glyph([
     GlyphCircle(12, 12, 8.8),
     GlyphPolyline([

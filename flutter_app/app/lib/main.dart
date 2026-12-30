@@ -224,6 +224,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _apply(Map<String, dynamic> s) {
     final rev = s['rev'];
     if (rev is int && rev < _rev) return;
+    final wasReady = _ready;
     setState(() {
       if (rev is int) _rev = rev;
       _ready = s['ready'] == true;
@@ -243,6 +244,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (s['themeMode'] is String) _themeMode = s['themeMode'] as String;
       if (s['pureBlack'] is bool) _pureBlack = s['pureBlack'] as bool;
     });
+    if (!wasReady && _ready) _previewTick.value++;
   }
 
   Future<void> _save({double? scale, double? speed}) async {
@@ -773,7 +775,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final cs = context.colorScheme;
     return _row(
       context,
-      icon: selected ? AppGlyphs.checkCircle : AppGlyphs.sun,
+      icon: selected ? AppGlyphs.checkCircle : AppGlyphs.radioEmpty,
       iconColor: selected ? cs.primary : cs.onSurfaceVariant,
       title: name,
       subtitle: selected ? '当前使用' : null,
@@ -1121,43 +1123,43 @@ class _PreviewCardState extends State<_PreviewCard> {
   @override
   void dispose() {
     widget.refreshToken?.removeListener(_onRefreshToken);
+    _retryTimer?.cancel();
     _timer?.cancel();
     _tickNotifier.dispose();
     super.dispose();
   }
 
   bool _loadingFrames = false;
+  bool _reloadPending = false;
+  Timer? _retryTimer;
 
   Future<void> _load({bool showLoading = false}) async {
-    if (_loadingFrames) return;
+    if (_loadingFrames) { _reloadPending = true; return; }
     _loadingFrames = true;
     if (showLoading && mounted && _frames.isEmpty) setState(() => _loading = true);
     final out = <String, List<Map<String, dynamic>>>{};
-    Future<bool> fetchAll() async {
-      try {
-        final all = await CursorPackBridge.previewAll(48).timeout(const Duration(seconds: 4));
-        out.clear();
-        for (final item in all) {
-          final k = item['key'] as String?;
-          final raw = item['frames'];
-          if (k == null || raw is! List) continue;
-          final list = raw.map((e) => (e as Map).cast<String, dynamic>()).toList();
-          if (list.isNotEmpty) out[k] = list;
-        }
-        return out.isNotEmpty;
-      } catch (_) {
-        return false;
+    try {
+      final all = await CursorPackBridge.previewAll(48).timeout(const Duration(seconds: 5));
+      for (final item in all) {
+        final k = item['key'] as String?;
+        final raw = item['frames'];
+        if (k == null || raw is! List) continue;
+        final list = raw.map((e) => (e as Map).cast<String, dynamic>()).toList();
+        if (list.isNotEmpty) out[k] = list;
       }
-    }
-    var ok = await fetchAll();
-    if (!ok) ok = await fetchAll();
-    if (!ok) {
+    } catch (_) {}
+    if (out.isEmpty) {
+      // Fallback: fetch every role in parallel so a slow role never blocks the rest.
+      final futures = <Future<void>>[];
       for (final k in _keys) {
-        try {
-          final f = await CursorPackBridge.previewFrames(k, 64).timeout(const Duration(seconds: 2));
-          if (f.isNotEmpty) out[k] = f;
-        } catch (_) {}
+        futures.add(() async {
+          try {
+            final f = await CursorPackBridge.previewFrames(k, 48).timeout(const Duration(seconds: 3));
+            if (f.isNotEmpty) out[k] = f;
+          } catch (_) {}
+        }());
       }
+      await Future.wait(futures);
     }
     _loadingFrames = false;
     if (!mounted) return;
@@ -1165,7 +1167,26 @@ class _PreviewCardState extends State<_PreviewCard> {
       _frames..clear()..addAll(out);
       _loading = false;
     });
+    if (_reloadPending) { _reloadPending = false; _load(); }
+    // If some roles still have no frames, retry those once shortly after first paint.
+    final missing = _keys.where((k) => !(_frames[k]?.isNotEmpty ?? false)).toList();
+    if (missing.isNotEmpty && !_retrying) {
+      _retrying = true;
+      _retryTimer?.cancel();
+      _retryTimer = Timer(const Duration(milliseconds: 600), () async {
+        for (final k in missing) {
+          if (!mounted) break;
+          try {
+            final f = await CursorPackBridge.previewFrames(k, 48);
+            if (f.isNotEmpty && mounted) setState(() => _frames[k] = f);
+          } catch (_) {}
+        }
+        _retrying = false;
+      });
+    }
   }
+
+  bool _retrying = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1196,7 +1217,7 @@ class _PreviewCardState extends State<_PreviewCard> {
             final displayable = allKeys.where((k) => (_frames[k]?.isNotEmpty ?? false)).toList();
             // Show each role once: no duplicated cursors when there are fewer
             // displayable roles than slots. Stretch cells to fill the row.
-            final shown = displayable.isNotEmpty ? displayable : allKeys.take(slots).toList();
+            final shown = displayable.isNotEmpty ? displayable : allKeys;
             final cellW = avail / shown.length.clamp(1, slots);
             return SizedBox(
               width: double.infinity,
@@ -1220,13 +1241,10 @@ class _PreviewCardState extends State<_PreviewCard> {
   }
 
   Widget _previewCell(BuildContext context, String cellId, String key, double cellW, double cellH, int tick) {
-    final cs = context.colorScheme;
     final frames = _frames[key];
     if (frames == null || frames.isEmpty) return SizedBox(width: cellW, height: cellH);
     final f = frames[tick % frames.length];
     final frame = f['frame'] as Uint8List?;
-    final hotX = (f['hotX'] as num?)?.toDouble() ?? 0;
-    final hotY = (f['hotY'] as num?)?.toDouble() ?? 0;
     final rawW = (f['w'] as num?)?.toDouble() ?? 32;
     final rawH = (f['h'] as num?)?.toDouble() ?? 32;
     // Fit the rendered cursor inside the cell (mask), keeping aspect ratio so
@@ -1253,16 +1271,6 @@ class _PreviewCardState extends State<_PreviewCard> {
               width: w, height: h,
               child: Image.memory(frame, width: w, height: h, fit: BoxFit.fill, filterQuality: FilterQuality.none, gaplessPlayback: true),
             ),
-          Positioned(
-            left: left + hotX * fit - 3, top: top + hotY * fit - 3,
-            child: Container(
-              width: 6, height: 6,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: cs.primary.withValues(alpha: 0.85), width: 1.2),
-              ),
-            ),
-          ),
         ]),
       ),
     );
