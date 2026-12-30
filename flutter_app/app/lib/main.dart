@@ -812,12 +812,12 @@ class _HomePageState extends State<HomePage> {
             await _refresh();
           }),
           tooltip: '换图标',
-          icon: const GlyphIcon(AppGlyphs.upload),
+          icon: GlyphIcon(AppGlyphs.upload, fill: 1, color: cs.onSurfaceVariant),
         ),
         p.IconButton(
           onPressed: _busy ? null : () => _showHotspot(role),
           tooltip: '热点',
-          icon: GlyphIcon(AppGlyphs.target, color: hasHotspot ? cs.primary : null),
+          icon: GlyphIcon(AppGlyphs.target, fill: 1, color: hasHotspot ? cs.primary : cs.onSurfaceVariant),
         ),
         p.IconButton(
           onPressed: _busy ? null : () async {
@@ -829,7 +829,7 @@ class _HomePageState extends State<HomePage> {
             });
           },
           tooltip: '清除',
-          icon: const GlyphIcon(AppGlyphs.delete),
+          icon: GlyphIcon(AppGlyphs.delete, fill: 1, color: cs.onSurfaceVariant),
         ),
       ]),
     );
@@ -986,7 +986,7 @@ class _HomePageState extends State<HomePage> {
     final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(children: [
-        SizedBox(width: 28, height: 28, child: GlyphIcon(icon, size: 26, color: iconColor ?? cs.onSurfaceVariant)),
+        SizedBox(width: 28, height: 28, child: GlyphIcon(icon, size: 26, fill: 1, color: iconColor ?? cs.onSurfaceVariant)),
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: p.AppTextStyle.body.of(context)),

@@ -168,16 +168,9 @@ abstract final class AppGlyphs {
   ]);
 
   static const target = Glyph([
-    GlyphArc(
-      12,
-      12,
-      8.8,
-      math.pi * -0.93,
-      math.pi * 0.86,
-      role: GlyphRole.line,
-    ),
-    GlyphArc(12, 12, 8.8, math.pi * 0.07, math.pi * 0.86, role: GlyphRole.line),
-    GlyphCircle(12, 12, 2),
+    GlyphCircle(12, 12, 8.6),
+    GlyphCircle(12, 12, 4.6, role: GlyphRole.detail),
+    GlyphCircle(12, 12, 1.6, role: GlyphRole.detail, solid: true),
   ]);
 
   static const arrowBack = Glyphs.arrowBack;
@@ -369,21 +362,23 @@ abstract final class AppGlyphs {
   ]);
 
   static const upload = Glyph([
+    // rounded tray body
     GlyphPolyline([
-      GlyphVertex(4.5, 16.4),
-      GlyphVertex(4.5, 20, 2.2),
-      GlyphVertex(19.5, 20, 2.2),
-      GlyphVertex(19.5, 16.4),
-    ], role: GlyphRole.line),
+      GlyphVertex(4.6, 15.8, 2.4),
+      GlyphVertex(4.6, 20.2, 2.4),
+      GlyphVertex(19.4, 20.2, 2.4),
+      GlyphVertex(19.4, 15.8, 2.4),
+    ], closed: true),
+    // arrow shaft and head as detail cutouts when filled
     GlyphPolyline([
-      GlyphVertex(12, 15.4),
-      GlyphVertex(12, 3.5),
-    ], role: GlyphRole.line),
+      GlyphVertex(12, 3.4, 1.6),
+      GlyphVertex(12, 15.0, 1.6),
+    ], role: GlyphRole.detail),
     GlyphPolyline([
-      GlyphVertex(8.2, 7.3),
-      GlyphVertex(12, 3.5, 0.4),
-      GlyphVertex(15.8, 7.3),
-    ], role: GlyphRole.line),
+      GlyphVertex(7.6, 8.4, 1.4),
+      GlyphVertex(12, 3.4, 1.6),
+      GlyphVertex(16.4, 8.4, 1.4),
+    ], role: GlyphRole.detail),
   ]);
 
   static const add = Glyph([
@@ -618,29 +613,25 @@ abstract final class AppGlyphs {
 
   static const delete = Glyph([
     GlyphPolyline([
-      GlyphVertex(5.8, 6.8),
-      GlyphVertex(18.2, 6.8),
-      GlyphVertex(17.2, 21, 2.5),
-      GlyphVertex(6.8, 21, 2.5),
+      GlyphVertex(5.2, 7.2, 2.0),
+      GlyphVertex(18.8, 7.2, 2.0),
+      GlyphVertex(17.4, 20.6, 2.4),
+      GlyphVertex(6.6, 20.6, 2.4),
     ], closed: true),
     GlyphPolyline([
-      GlyphVertex(10, 10.5),
-      GlyphVertex(10, 17.5),
+      GlyphVertex(9.4, 7.0, 1.4),
+      GlyphVertex(9.4, 4.2, 1.8),
+      GlyphVertex(14.6, 4.2, 1.8),
+      GlyphVertex(14.6, 7.0, 1.4),
     ], role: GlyphRole.detail),
     GlyphPolyline([
-      GlyphVertex(14, 10.5),
-      GlyphVertex(14, 17.5),
+      GlyphVertex(10.4, 10.8, 1.0),
+      GlyphVertex(10.4, 17.2, 1.0),
     ], role: GlyphRole.detail),
     GlyphPolyline([
-      GlyphVertex(3.8, 6.8),
-      GlyphVertex(20.2, 6.8),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(9, 6.8),
-      GlyphVertex(9, 3.2, 1.4),
-      GlyphVertex(15, 3.2, 1.4),
-      GlyphVertex(15, 6.8),
-    ], role: GlyphRole.line),
+      GlyphVertex(13.6, 10.8, 1.0),
+      GlyphVertex(13.6, 17.2, 1.0),
+    ], role: GlyphRole.detail),
   ]);
 
   static const clearAll = Glyph([
