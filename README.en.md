@@ -27,6 +27,28 @@ CursorPack is an LSPosed module that customizes Android system mouse pointers wi
 
 Tested mainly on Android 15–17 with LSPosed 2.x / libxposed API 102 and Zygisk. Vendor-specific input changes may affect compatibility.
 
+## Version 3.0 UI
+
+Since 3.0 the app UI is built with Flutter and FlClash's `prism_ui` component library (source in `flutter_app/app`), while the original Java LSPosed module and `system_server` hooks are kept:
+
+- Continuous-corner (squircle) cards and a floating navigation dock
+- Settings page with Monet dynamic color, system light/dark, pure black, accent colors and color styles
+- 1:1 live cursor preview with hotspot marker
+- Launcher icon background and outline follow the system dynamic color
+
+### Building from source
+
+Requires Flutter 3.50.x (Dart 3.14) and the Android SDK / NDK. `flutter_app/app/plugins_prism_ui` is the `prism_ui` submodule:
+
+```bash
+git submodule update --init --recursive
+cd flutter_app/app
+flutter pub get
+flutter build apk --debug --target-platform android-arm64
+```
+
+The APK is at `build/app/outputs/flutter-apk/app-debug.apk`. Debug builds use the original signing keystore (`tools/cursor.keystore`, password `android`). The current arm64 Linux build host cannot produce a matching Android AOT snapshot, so the published package is a debug build; on an x86_64 host `flutter build apk --release --target-platform android-arm64` produces the smaller release package.
+
 ## Contributing
 
 Please include Android version, ROM, LSPosed version and reproduction steps in Issues or Pull Requests.

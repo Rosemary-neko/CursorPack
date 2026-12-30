@@ -1,0 +1,1007 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:prism_ui/prism_ui.dart' as p;
+import 'package:prism_ui/icons/icons.dart';
+
+import 'app_glyphs.dart';
+import 'bridge.dart';
+import 'l10n.dart';
+import 'squircle.dart';
+import 'theme.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  CursorPackBridge.init();
+  runApp(const CursorPackApp());
+}
+
+class CursorPackApp extends StatefulWidget {
+  const CursorPackApp({super.key});
+  @override
+  State<CursorPackApp> createState() => _CursorPackAppState();
+}
+
+class _CursorPackAppState extends State<CursorPackApp> {
+  Color? _lightSeed;
+  Color? _darkSeed;
+  Brightness _brightness = Brightness.light;
+  bool _monet = true;
+  int _accent = 0xFF6750A4;
+  String _colorStyle = 'vivid';
+  String _themeMode = 'system';
+  bool _pureBlack = false;
+  Color? _systemLightSeed;
+  Color? _systemDarkSeed;
+  StreamSubscription<Map<String, dynamic>>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    _brightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    WidgetsBinding.instance.platformDispatcher.onPlatformBrightnessChanged = () {
+      if (!mounted) return;
+      setState(() {
+        _brightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
+      });
+    };
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Color(0x00000000),
+      systemNavigationBarColor: Color(0x00000000),
+      systemNavigationBarDividerColor: Color(0x00000000),
+      systemNavigationBarContrastEnforced: false,
+      systemStatusBarContrastEnforced: false,
+    ));
+    _loadSeeds();
+    _sub = CursorPackBridge.stateStream.listen((s) {
+      if (!mounted) return;
+      _applyAppearance(s);
+    });
+  }
+
+  Future<void> _loadSeeds() async {
+    try {
+      final s = await CursorPackBridge.getState();
+      if (mounted) _applyAppearance(s);
+    } catch (_) {}
+  }
+
+  void _applyAppearance(Map<String, dynamic> s) {
+    setState(() {
+      if (s['lightSeed'] is int) _lightSeed = Color(s['lightSeed'] as int);
+      if (s['darkSeed'] is int) _darkSeed = Color(s['darkSeed'] as int);
+      if (s['systemLightSeed'] is int) _systemLightSeed = Color(s['systemLightSeed'] as int);
+      if (s['systemDarkSeed'] is int) _systemDarkSeed = Color(s['systemDarkSeed'] as int);
+      if (s['monet'] is bool) _monet = s['monet'] as bool;
+      if (s['accent'] is int) _accent = s['accent'] as int;
+      if (s['colorStyle'] is String) _colorStyle = s['colorStyle'] as String;
+      if (s['themeMode'] is String) _themeMode = s['themeMode'] as String;
+      if (s['pureBlack'] is bool) _pureBlack = s['pureBlack'] as bool;
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  p.ColorStyle _styleOf(String v) => switch (v) {
+        'soft' => p.ColorStyle.soft,
+        'tinted' => p.ColorStyle.tinted,
+        'monochrome' => p.ColorStyle.monochrome,
+        _ => p.ColorStyle.vivid,
+      };
+
+  p.ThemeMode _modeOf() => switch (_themeMode) {
+        'light' => p.ThemeMode.light,
+        'dark' => p.ThemeMode.dark,
+        _ => _brightness == Brightness.dark ? p.ThemeMode.dark : p.ThemeMode.light,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final style = _styleOf(_colorStyle);
+    final lightSeed = _monet ? (_systemLightSeed ?? _lightSeed) : Color(_accent);
+    final darkSeed = _monet ? (_systemDarkSeed ?? _darkSeed) : Color(_accent);
+    return p.PrismApp(
+      title: 'CursorPack',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(brightness: Brightness.light, seedColor: lightSeed, style: style),
+      darkTheme: buildTheme(brightness: Brightness.dark, seedColor: darkSeed, style: style, pureBlack: _pureBlack),
+      themeMode: _modeOf(),
+      localizationsDelegates: uiLocalizationsDelegates,
+      supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
+      builder: (context, child) {
+        final size = MediaQuery.sizeOf(context);
+        final isDark = p.Theme.of(context).brightness == Brightness.dark;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: const Color(0x00000000),
+            systemNavigationBarColor: const Color(0x00000000),
+            systemNavigationBarDividerColor: const Color(0x00000000),
+            statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+            systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+            systemNavigationBarContrastEnforced: false,
+            systemStatusBarContrastEnforced: false,
+          ),
+          child: p.ViewScope(size: size, isMobile: size.width < 600, child: child!),
+        );
+      },
+      home: const HomePage(),
+    );
+  }
+}
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  bool _ready = false;
+  bool _enabled = true;
+  bool _arrowAnimFallback = true;
+  bool _touchIconsEnabled = false;
+  String _themeRef = '@builtin:win11';
+  String _themeName = '';
+  double _scale = 1.0;
+  double _speed = 1.0;
+  List<Map<String, dynamic>> _builtins = [];
+  List<Map<String, dynamic>> _imported = [];
+  List<Map<String, dynamic>> _roles = [];
+  int _rev = 0;
+  int _tab = 0;
+  bool _busy = false;
+  bool _monet = true;
+  int _accent = 0xFF6750A4;
+  String _colorStyle = 'vivid';
+  String _themeMode = 'system';
+  bool _pureBlack = false;
+  StreamSubscription<Map<String, dynamic>>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = CursorPackBridge.stateStream.listen((s) => _apply(s));
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final s = await CursorPackBridge.getState();
+      if (mounted) _apply(s);
+    } catch (_) {}
+  }
+
+  void _apply(Map<String, dynamic> s) {
+    final rev = s['rev'];
+    if (rev is int && rev < _rev) return;
+    setState(() {
+      if (rev is int) _rev = rev;
+      _ready = s['ready'] == true;
+      _enabled = s['enabled'] != false;
+      _arrowAnimFallback = s['arrowAnimFallback'] != false;
+      _touchIconsEnabled = s['touchIconsEnabled'] == true;
+      _themeRef = (s['themeRef'] as String?) ?? '@builtin:win11';
+      _themeName = (s['themeName'] as String?) ?? '';
+      _scale = (s['scale'] as num?)?.toDouble() ?? 1.0;
+      _speed = (s['speed'] as num?)?.toDouble() ?? 1.0;
+      _builtins = ((s['builtins'] as List?) ?? []).map((e) => (e as Map).cast<String, dynamic>()).toList();
+      _imported = ((s['importedThemes'] as List?) ?? []).map((e) => (e as Map).cast<String, dynamic>()).toList();
+      _roles = ((s['roles'] as List?) ?? []).map((e) => (e as Map).cast<String, dynamic>()).toList();
+      if (s['monet'] is bool) _monet = s['monet'] as bool;
+      if (s['accent'] is int) _accent = s['accent'] as int;
+      if (s['colorStyle'] is String) _colorStyle = s['colorStyle'] as String;
+      if (s['themeMode'] is String) _themeMode = s['themeMode'] as String;
+      if (s['pureBlack'] is bool) _pureBlack = s['pureBlack'] as bool;
+    });
+  }
+
+  Future<void> _save({double? scale, double? speed}) async {
+    setState(() {
+      if (scale != null) _scale = scale;
+      if (speed != null) _speed = speed;
+    });
+    try {
+      await CursorPackBridge.save(
+        enabled: _enabled, themeRef: _themeRef, themeName: _themeName,
+        scale: _scale, speed: _speed,
+        arrowAnimFallback: _arrowAnimFallback, touchIconsEnabled: _touchIconsEnabled,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _saveAppearance() async {
+    try {
+      await CursorPackBridge.saveAppSettings(
+        monet: _monet, accent: _accent, colorStyle: _colorStyle,
+        themeMode: _themeMode, pureBlack: _pureBlack,
+      );
+      await _refresh();
+    } catch (_) {}
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+    } catch (e) {
+      if (mounted) _toast('$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _toast(String msg) {
+    final overlay = Overlay.maybeOf(context);
+    if (overlay == null) return;
+    final entry = OverlayEntry(
+      builder: (ctx) => Positioned(
+        left: 24, right: 24, bottom: 110,
+        child: IgnorePointer(
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xCC000000),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 13)),
+            ),
+          ),
+        ),
+      ),
+    );
+    overlay.insert(entry);
+    Future.delayed(const Duration(seconds: 2), () { try { entry.remove(); } catch (_) {} });
+  }
+
+  Future<bool> _confirm(String title, String body, {bool destructive = false}) async {
+    final ok = await p.showFloatingDialog<bool>(
+      context: context,
+      child: Builder(builder: (ctx) => p.AlertDialog(
+        title: title,
+        actions: [
+          p.TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('取消')),
+          p.TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('执行')),
+        ],
+        child: Text(body),
+      )),
+    );
+    return ok == true;
+  }
+
+  Future<void> _pickTheme() async {
+    final all = <Map<String, dynamic>>[..._builtins, ..._imported];
+    final picked = await p.showFloatingDialog<Map<String, dynamic>>(
+      context: context,
+      child: Builder(builder: (ctx) => p.AlertDialog(
+        title: '选择主题',
+        actions: [
+          p.TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('关闭')),
+        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 360),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              for (final t in all)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _card(
+                    ctx,
+                    selected: _themeRef == t['ref'],
+                    onTap: () => Navigator.of(ctx).pop(t),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    child: Row(children: [
+                      Expanded(child: Text(t['name'] as String? ?? '', style: p.AppTextStyle.body.of(ctx))),
+                      if (_themeRef == t['ref']) GlyphIcon(Glyphs.check, size: 20),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      )),
+    );
+    if (picked == null) return;
+    await _run(() async {
+      await CursorPackBridge.selectTheme(picked['ref'] as String, picked['name'] as String);
+      await _refresh();
+    });
+  }
+
+  Future<void> _showHotspot(Map<String, dynamic> role) async {
+    final key = role['key'] as String;
+    final ctrlX = TextEditingController();
+    final ctrlY = TextEditingController();
+    await p.showFloatingDialog<void>(
+      context: context,
+      child: Builder(builder: (ctx) => p.AlertDialog(
+        title: '热点偏移 · ${role['label']}',
+        hasFields: true,
+        actions: [
+          p.TextButton(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await _run(() async {
+                await CursorPackBridge.setHotspot(key);
+                await _refresh();
+              });
+            },
+            child: const Text('重置'),
+          ),
+          p.TextButton(
+            onPressed: () async {
+              final dx = double.tryParse(ctrlX.text.trim());
+              final dy = double.tryParse(ctrlY.text.trim());
+              if (dx == null || dy == null) return;
+              Navigator.of(ctx).pop();
+              await _run(() async {
+                await CursorPackBridge.setHotspot(key, dx: dx / 100, dy: dy / 100);
+                await _refresh();
+              });
+            },
+            child: const Text('保存'),
+          ),
+        ],
+        child: Column(mainAxisSize: MainAxisSize.min, spacing: 10, children: [
+          Text('相对图标宽/高的百分比偏移', style: p.AppTextStyle.footnote.of(ctx)),
+          p.TextField(
+            controller: ctrlX,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+            decoration: const p.InputDecoration(hintText: '水平偏移 %'),
+          ),
+          p.TextField(
+            controller: ctrlY,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+            decoration: const p.InputDecoration(hintText: '垂直偏移 %'),
+          ),
+        ]),
+      )),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final bottomPad = p.NavigationDock.insetOf(context);
+    final pages = [
+      _buildDashboard(context, bottomPad),
+      _buildThemes(context, bottomPad),
+      _buildRoles(context, bottomPad),
+      _buildSystem(context, bottomPad),
+    ];
+    return p.Surface(
+      color: p.SurfaceLevel.page.colorOf(cs),
+      child: Stack(children: [
+        Positioned.fill(
+          child: IndexedStack(index: _tab, children: [
+            for (var i = 0; i < pages.length; i++)
+              MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  padding: MediaQuery.of(context).padding.copyWith(
+                        bottom: MediaQuery.of(context).padding.bottom + (i == _tab ? p.NavigationDock.insetOf(context) : 0),
+                      ),
+                ),
+                child: pages[i],
+              ),
+          ]),
+        ),
+        PositionedDirectional(
+          start: 0, end: 0, bottom: 0,
+          child: p.NavigationDock(
+            destinations: const [
+              p.NavigationDockDestination(glyph: AppGlyphs.dashboard, label: '状态'),
+              p.NavigationDockDestination(glyph: AppGlyphs.sun, label: '主题'),
+              p.NavigationDockDestination(glyph: AppGlyphs.proxies, label: '光标'),
+              p.NavigationDockDestination(glyph: AppGlyphs.settings, label: '设置'),
+            ],
+            selectedIndex: _tab,
+            onSelected: (i) => setState(() => _tab = i),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  // ---------- 状态 ----------
+  Widget _buildDashboard(BuildContext context, double bottomPad) {
+    final cs = context.colorScheme;
+    return CustomScrollView(slivers: [
+      SliverToBoxAdapter(child: _pageHeader(context, 'CursorPack', '鼠标指针主题')),
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad + 24),
+        sliver: SliverList.list(children: [
+          _statusCard(context),
+          const SizedBox(height: 12),
+          _sectionLabel(context, '快捷操作'),
+          const SizedBox(height: 8),
+          _card(context, padding: EdgeInsets.zero,
+            child: Column(children: [
+              _row(
+                context,
+                icon: AppGlyphs.toggleOn,
+                title: '启用指针主题替换',
+                subtitle: _enabled ? '已开启' : '已关闭',
+                trailing: p.Switch(value: _enabled, onChanged: (v) {
+                  setState(() => _enabled = v);
+                  _save();
+                }),
+              ),
+              _divider(context),
+              _row(
+                context,
+                icon: AppGlyphs.palette,
+                title: '当前主题',
+                subtitle: _themeName.isEmpty ? _themeRef : _themeName,
+                onTap: _pickTheme,
+                trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant),
+              ),
+              _divider(context),
+              _row(
+                context,
+                icon: AppGlyphs.sliders,
+                title: '主题设置',
+                subtitle: '比例 ${_scale.toStringAsFixed(2)}× · 速度 ${_speed.toStringAsFixed(2)}×',
+                onTap: () => setState(() => _tab = 1),
+                trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          _sectionLabel(context, '预览'),
+          const SizedBox(height: 8),
+          const _PreviewCard(),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _statusCard(BuildContext context) {
+    final cs = context.colorScheme;
+    final ok = _ready;
+    final color = ok ? cs.success : cs.error;
+    final title = ok ? 'LSPosed 服务已连接' : 'LSPosed 服务未连接';
+    final sub = ok
+        ? '模块已与 system_server 通信，修改会实时生效'
+        : '请在 LSPosed 中启用模块并勾选「系统框架」，然后重新打开本页面';
+    return SquircleCard(
+      radius: 24,
+      color: p.SurfaceLevel.card.colorOf(cs),
+      padding: const EdgeInsets.all(20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 44, height: 44,
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.16), shape: BoxShape.circle),
+            child: GlyphIcon(ok ? AppGlyphs.checkCircle : AppGlyphs.warning, size: 24, color: color),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: p.AppTextStyle.headline.of(context)),
+            const SizedBox(height: 2),
+            Text(sub, style: p.AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant)),
+          ])),
+        ]),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: p.FilledButton(
+            onPressed: _busy ? null : () => _run(() async => CursorPackBridge.openLsposed()),
+            child: const Text('打开 LSPosed'),
+          )),
+          const SizedBox(width: 10),
+          Expanded(child: p.TextButton(
+            onPressed: _busy ? null : () => _run(() async => CursorPackBridge.requestScope()),
+            child: const Text('请求勾选系统框架'),
+          )),
+        ]),
+      ]),
+    );
+  }
+
+  // ---------- 主题 ----------
+  Widget _buildThemes(BuildContext context, double bottomPad) {
+    final cs = context.colorScheme;
+    return CustomScrollView(slivers: [
+      SliverToBoxAdapter(child: _pageHeader(context, '主题', '内置预设与导入的主题包')),
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad + 24),
+        sliver: SliverList.list(children: [
+          _card(context, padding: EdgeInsets.zero,
+            child: Column(children: [
+              _row(context, icon: AppGlyphs.toggleOn, title: '启用指针主题替换', subtitle: _enabled ? '已开启' : '已关闭',
+                  trailing: p.Switch(value: _enabled, onChanged: (v) { setState(() => _enabled = v); _save(); })),
+              _divider(context),
+              _row(context, icon: AppGlyphs.motion, title: '箭头动画兜底', subtitle: '原生不播默认箭头动画，用软件切帧',
+                  trailing: p.Switch(value: _arrowAnimFallback, onChanged: (v) { setState(() => _arrowAnimFallback = v); _save(); })),
+              _divider(context),
+              _row(context, icon: AppGlyphs.target, title: '触控圆点 / 悬停点', subtitle: '同时替换触控相关光标（默认关）',
+                  trailing: p.Switch(value: _touchIconsEnabled, onChanged: (v) { setState(() => _touchIconsEnabled = v); _save(); })),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          _sectionLabel(context, '主题选择'),
+          const SizedBox(height: 8),
+          _card(context, padding: EdgeInsets.zero,
+            child: Column(children: [
+              for (final t in _builtins)
+                _themeRow(context, t['ref'] as String, t['name'] as String),
+              for (final t in _imported) ...[
+                _divider(context),
+                _themeRow(context, t['ref'] as String, '导入 · ${t['name']}'),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 12),
+          _sectionLabel(context, '导入 / 导出'),
+          const SizedBox(height: 8),
+          _card(context, padding: EdgeInsets.zero,
+            child: Column(children: [
+              _row(context, icon: AppGlyphs.importFile, title: '导入主题包', subtitle: '支持 Windows 主题包与 CursorPack 原生包 (.zip)',
+                  onTap: _busy ? null : () => _run(() async {
+                    await CursorPackBridge.pickZip();
+                    await _refresh();
+                  }),
+                  trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
+              _divider(context),
+              _row(context, icon: AppGlyphs.export, title: '导出当前搭配', subtitle: '导出为 Windows 主题包 (.zip)',
+                  onTap: _busy ? null : () => _run(CursorPackBridge.exportZip),
+                  trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
+              _divider(context),
+              _row(context, icon: AppGlyphs.export, title: '导出原生主题包', subtitle: '导出为 CursorPack 原生格式 (.zip)',
+                  onTap: _busy ? null : () => _run(CursorPackBridge.exportNativeZip),
+                  trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          _sectionLabel(context, '大小与速度'),
+          const SizedBox(height: 8),
+          _card(context, padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(children: [
+              _sliderRow(context, '大小倍率', _scale, 0.3, 3.0, (v) => _save(scale: v)),
+              _sliderRow(context, '动画速度', _speed, 0.2, 3.0, (v) => _save(speed: v)),
+            ]),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _themeRow(BuildContext context, String ref, String name) {
+    final selected = _themeRef == ref;
+    final cs = context.colorScheme;
+    return _row(
+      context,
+      icon: selected ? AppGlyphs.checkCircle : AppGlyphs.palette,
+      iconColor: selected ? cs.primary : cs.onSurfaceVariant,
+      title: name,
+      subtitle: selected ? '当前使用' : null,
+      onTap: _busy ? null : () => _run(() async {
+        await CursorPackBridge.selectTheme(ref, name.startsWith('导入 · ') ? name.substring(5) : name);
+        await _refresh();
+      }),
+    );
+  }
+
+  Widget _sliderRow(BuildContext context, String title, double value, double min, double max, ValueChanged<double> onChanged) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Text(title, style: p.AppTextStyle.body.of(context)),
+        Text('${value.toStringAsFixed(2)}×', style: p.AppTextStyle.subheadline.of(context).copyWith(color: context.colorScheme.onSurfaceVariant)),
+      ]),
+      p.Slider(value: value.clamp(min, max), min: min, max: max, onChanged: onChanged),
+    ]);
+  }
+
+  // ---------- 光标角色 ----------
+  Widget _buildRoles(BuildContext context, double bottomPad) {
+    return CustomScrollView(slivers: [
+      SliverToBoxAdapter(child: _pageHeader(context, '光标角色', '支持 .cur / .ani / .png')),
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad + 24),
+        sliver: SliverList.list(children: [
+          _card(context, padding: EdgeInsets.zero,
+            child: Column(children: [
+              for (var i = 0; i < _roles.length; i++) ...[
+                if (i > 0) _divider(context),
+                _roleRow(context, _roles[i]),
+              ],
+            ]),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _roleRow(BuildContext context, Map<String, dynamic> role) {
+    final cs = context.colorScheme;
+    final key = role['key'] as String;
+    final hasHotspot = role['hasHotspot'] == true;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      child: Row(children: [
+        _RoleThumb(roleKey: key, size: 40),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(role['label'] as String? ?? key, style: p.AppTextStyle.subheadline.of(context, emphasized: true)),
+          const SizedBox(height: 2),
+          Text(role['desc'] as String? ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: p.AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant)),
+        ])),
+        p.IconButton(
+          onPressed: _busy ? null : () => _run(() async {
+            await CursorPackBridge.pickSingle(key);
+            await _refresh();
+          }),
+          tooltip: '换图标',
+          icon: const GlyphIcon(AppGlyphs.upload),
+        ),
+        p.IconButton(
+          onPressed: _busy ? null : () => _showHotspot(role),
+          tooltip: '热点',
+          icon: GlyphIcon(AppGlyphs.target, color: hasHotspot ? cs.primary : null),
+        ),
+        p.IconButton(
+          onPressed: _busy ? null : () async {
+            final ok = await _confirm('清除角色', '将「${role['label']}」恢复为跟随系统默认？');
+            if (!ok) return;
+            await _run(() async {
+              await CursorPackBridge.clearRole(key);
+              await _refresh();
+            });
+          },
+          tooltip: '清除',
+          icon: const GlyphIcon(AppGlyphs.delete),
+        ),
+      ]),
+    );
+  }
+
+  // ---------- 系统 ----------
+  Widget _buildSystem(BuildContext context, double bottomPad) {
+    final cs = context.colorScheme;
+    return CustomScrollView(slivers: [
+      SliverToBoxAdapter(child: _pageHeader(context, '设置', '外观、作用域与 Root')),
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad + 24),
+        sliver: SliverList.list(children: [
+          _sectionLabel(context, '外观'),
+          const SizedBox(height: 8),
+          _card(context, padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
+            child: Column(children: [
+              _row(context, icon: AppGlyphs.palette, title: '莫奈取色',
+                  subtitle: _monet ? '跟随系统动态色' : '使用下方强调色',
+                  trailing: p.Switch(value: _monet, onChanged: (v) {
+                    setState(() => _monet = v);
+                    _saveAppearance();
+                  })),
+              _divider(context),
+              _row(context, icon: AppGlyphs.sun, title: '跟随系统深浅色',
+                  subtitle: '当前：${_themeMode == 'system' ? '跟随系统' : _themeMode == 'light' ? '浅色' : '深色'}',
+                  trailing: p.Switch(value: _themeMode == 'system', onChanged: (v) {
+                    setState(() => _themeMode = v ? 'system' : (MediaQuery.platformBrightnessOf(context) == Brightness.dark ? 'light' : 'dark'));
+                    _saveAppearance();
+                  })),
+              _divider(context),
+              _row(context, icon: AppGlyphs.pureBlack, title: '纯黑深色',
+                  subtitle: '仅深色模式生效',
+                  trailing: p.Switch(value: _pureBlack, onChanged: (v) {
+                    setState(() => _pureBlack = v);
+                    _saveAppearance();
+                  })),
+              _divider(context),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('强调色', style: p.AppTextStyle.body.of(context)),
+                  const SizedBox(height: 8),
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    for (final c in const [0xFF6750A4, 0xFF0061A4, 0xFF006E1C, 0xFFB3261E, 0xFF7D5260, 0xFF8C5000])
+                      GestureDetector(
+                        onTap: _monet ? null : () { setState(() => _accent = c); _saveAppearance(); },
+                        child: Container(
+                          width: 30, height: 30,
+                          decoration: BoxDecoration(
+                            color: Color(c),
+                            shape: BoxShape.circle,
+                            border: _accent == c ? Border.all(color: cs.onSurface, width: 2) : null,
+                          ),
+                        ),
+                      ),
+                  ]),
+                  const SizedBox(height: 12),
+                  Text('配色风格', style: p.AppTextStyle.body.of(context)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final v in const ['vivid', 'tinted', 'soft', 'monochrome'])
+                      p.Chip(label: v, selected: _colorStyle == v, onPressed: () { setState(() => _colorStyle = v); _saveAppearance(); }),
+                  ]),
+                ]),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          _sectionLabel(context, 'LSPosed 作用域'),
+          const SizedBox(height: 8),
+          _card(context, padding: EdgeInsets.zero,
+            child: Column(children: [
+              _row(context, icon: AppGlyphs.settings, title: '打开 LSPosed', subtitle: '在 LSPosed 管理器中查看模块设置',
+                  onTap: _busy ? null : () => _run(() async => CursorPackBridge.openLsposed()),
+                  trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
+              _divider(context),
+              _row(context, icon: AppGlyphs.target, title: '请求勾选系统框架', subtitle: '向 LSPosed 请求将「系统框架」加入作用域',
+                  onTap: _busy ? null : () => _run(() async => CursorPackBridge.requestScope()),
+                  trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          _sectionLabel(context, 'Root 操作'),
+          const SizedBox(height: 8),
+          _card(context, padding: EdgeInsets.zero,
+            child: Column(children: [
+              _row(context, icon: AppGlyphs.verified, title: '检测 Root', subtitle: '执行 su -c id',
+                  onTap: _busy ? null : () => _rootAction('id', '检测 Root')),
+              _divider(context),
+              _row(context, icon: AppGlyphs.refresh, title: '重启系统界面', subtitle: '杀死 com.android.systemui，系统界面会自动重启',
+                  onTap: _busy ? null : () => _rootAction('systemui', '重启系统界面',
+                      '将用 Root 杀死 com.android.systemui 进程，系统界面会自动重启。\n注意：鼠标指针由 system_server 绘制，重启系统界面不会改变指针，只用于界面刷新。')),
+              _divider(context),
+              _row(context, icon: AppGlyphs.sync, title: '软重启 system_server', subtitle: '杀死 system_server，黑屏几秒到十几秒后自动恢复',
+                  onTap: _busy ? null : () => _rootAction('system_server', '软重启 system_server',
+                      '将用 Root 杀死 system_server 进程，系统会自动软重启（黑屏几秒到十几秒）。\nLSPosed 会重新注入模块，鼠标指针主题随之生效。需要 Root 权限。')),
+              _divider(context),
+              _row(context, icon: AppGlyphs.power, title: '重启手机', subtitle: '完整重启设备，重启后 LSPosed 会注入 system_server',
+                  onTap: _busy ? null : () => _rootAction('reboot', '重启手机',
+                      '将用 Root 执行 reboot，完整重启手机。重启后 LSPosed 会注入 system_server，主题生效。')),
+            ]),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  Future<void> _rootAction(String kind, String title, [String? message, bool destructive = false]) async {
+    if (kind != 'id') {
+      final ok = await _confirm(title, message ?? '', destructive: destructive);
+      if (!ok) return;
+    }
+    await _run(() async {
+      final r = await CursorPackBridge.rootAction(kind);
+      final code = r['code'];
+      final out = (r['out'] as String?)?.trim() ?? '';
+      if (mounted) _toast(code == 0 ? (out.isEmpty ? '执行成功' : out) : '执行返回 $code $out');
+    });
+  }
+
+  // ---------- 通用 ----------
+  Widget _pageHeader(BuildContext context, String title, String subtitle) {
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: p.AppTextStyle.largeTitle.of(context)),
+          const SizedBox(height: 2),
+          Text(subtitle, style: p.AppTextStyle.footnote.of(context).copyWith(color: context.colorScheme.onSurfaceVariant)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _sectionLabel(BuildContext context, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(text.toUpperCase(), style: p.AppTextStyle.caption1.of(context, emphasized: true).copyWith(color: context.colorScheme.onSurfaceVariant)),
+    );
+  }
+
+  Widget _row(
+    BuildContext context, {
+    required String title,
+    String? subtitle,
+    required Glyph icon,
+    Color? iconColor,
+    Widget? trailing,
+    VoidCallback? onTap,
+  }) {
+    final cs = context.colorScheme;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(children: [
+        SizedBox(width: 24, height: 24, child: GlyphIcon(icon, size: 22, color: iconColor ?? cs.onSurfaceVariant)),
+        const SizedBox(width: 14),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: p.AppTextStyle.body.of(context)),
+          if (subtitle != null && subtitle.isNotEmpty) ...[
+            const SizedBox(height: 1),
+            Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: p.AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant)),
+          ],
+        ])),
+        if (trailing != null) ...[const SizedBox(width: 8), trailing],
+      ]),
+    );
+    if (onTap == null) return content;
+    return GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: content);
+  }
+
+  Widget _card(BuildContext context, {required Widget child, EdgeInsetsGeometry padding = const EdgeInsets.all(16), VoidCallback? onTap, bool selected = false}) {
+    final cs = context.colorScheme;
+    return SquircleCard(
+      radius: 24,
+      color: selected ? cs.primary : p.SurfaceLevel.card.colorOf(cs),
+      padding: padding,
+      onTap: onTap,
+      child: selected ? DefaultTextStyle.merge(style: TextStyle(color: cs.onPrimary), child: IconTheme.merge(data: IconThemeData(color: cs.onPrimary), child: child)) : child,
+    );
+  }
+
+  Widget _divider(BuildContext context) {
+    return Container(height: 1, margin: const EdgeInsets.only(left: 54), color: context.colorScheme.outlineVariant.withValues(alpha: 0.5));
+  }
+}
+
+class _RoleThumb extends StatelessWidget {
+  const _RoleThumb({required this.roleKey, required this.size});
+  final String roleKey;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size, height: size,
+      decoration: BoxDecoration(color: context.colorScheme.surfaceContainerHighest, shape: BoxShape.circle),
+      child: FutureBuilder<Uint8List?>(
+        future: CursorPackBridge.previewPng(roleKey, 64),
+        builder: (context, snap) {
+          final data = snap.data;
+          if (data == null) {
+            return Center(child: GlyphIcon(AppGlyphs.proxies, size: size * 0.5, color: context.colorScheme.onSurfaceVariant));
+          }
+          return Padding(
+            padding: const EdgeInsets.all(4),
+            child: Image.memory(data, fit: BoxFit.contain, filterQuality: FilterQuality.none),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _PreviewCard extends StatefulWidget {
+  const _PreviewCard();
+  @override
+  State<_PreviewCard> createState() => _PreviewCardState();
+}
+
+class _PreviewCardState extends State<_PreviewCard> {
+  static const _keys = ['arrow', 'hand', 'text', 'wait', 'crosshair'];
+  final Map<String, List<Map<String, dynamic>>> _frames = {};
+  int _tick = 0;
+  Timer? _timer;
+  bool _loading = true;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _load();
+    _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (mounted && _frames.values.any((f) => f.length > 1)) setState(() => _tick++);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final out = <String, List<Map<String, dynamic>>>{};
+    for (final k in _keys) {
+      try {
+        final f = await CursorPackBridge.previewFrames(k, 64);
+        if (f.isNotEmpty) out[k] = f;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _frames..clear()..addAll(out);
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    return SquircleCard(
+      radius: 24,
+      color: p.SurfaceLevel.card.colorOf(cs),
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text('实时预览', style: p.AppTextStyle.headline.of(context))),
+          p.IconButton(onPressed: () { setState(() => _loading = true); _load(); },
+              tooltip: '刷新预览', icon: const GlyphIcon(AppGlyphs.refresh)),
+        ]),
+        const SizedBox(height: 8),
+        SquircleCard(
+          radius: 20,
+          color: cs.surfaceContainerHighest,
+          child: SizedBox(
+            height: 150,
+            width: double.infinity,
+            child: _loading
+                ? Center(child: Text('加载中…', style: p.AppTextStyle.footnote.of(context)))
+                : SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(children: [
+                      for (final k in _keys) _previewCell(context, k),
+                    ]),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text('指针按实际像素 1:1 绘制；圆点标记热点（点击点）。',
+            style: p.AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant)),
+      ]),
+    );
+  }
+
+  Widget _previewCell(BuildContext context, String key) {
+    final cs = context.colorScheme;
+    final frames = _frames[key];
+    if (frames == null || frames.isEmpty) return const SizedBox(width: 72);
+    final f = frames[_tick % frames.length];
+    final frame = f['frame'] as Uint8List?;
+    final hotX = (f['hotX'] as num?)?.toDouble() ?? 0;
+    final hotY = (f['hotY'] as num?)?.toDouble() ?? 0;
+    final w = (f['w'] as num?)?.toDouble() ?? 32;
+    final h = (f['h'] as num?)?.toDouble() ?? 32;
+    // Each cursor is centred inside a fixed 72x120 cell; the image is drawn
+    // at its physical pixel size (1:1 logical px per bitmap px), and the red
+    // cross sits at the hotspot without clipping outside the cell.
+    const cellW = 72.0, cellH = 120.0;
+    final left = (cellW - w) / 2;
+    final top = (cellH - h) / 2;
+    return SizedBox(
+      width: cellW,
+      height: cellH,
+      child: ClipRect(
+        child: Stack(clipBehavior: Clip.none, children: [
+          if (frame != null)
+            Positioned(
+              left: left, top: top,
+              width: w, height: h,
+              child: Image.memory(frame, width: w, height: h, fit: BoxFit.fill, filterQuality: FilterQuality.none),
+            ),
+          Positioned(
+            left: left + hotX - 3, top: top + hotY - 3,
+            child: Container(
+              width: 6, height: 6,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: cs.primary.withValues(alpha: 0.85), width: 1.2),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}

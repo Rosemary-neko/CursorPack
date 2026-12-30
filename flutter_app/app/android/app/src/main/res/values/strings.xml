@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">光标工坊</string>
+    <string name="xposed_desc">替换 Android 鼠标指针样式，支持 Windows .cur/.ani 主题包与 CursorPack 原生主题包、多帧动画与热点自定义</string>
+    <string name="app_desc">替换 Android 鼠标指针样式，支持 Windows .cur/.ani 主题包与 CursorPack 原生主题包、多帧动画与热点自定义</string>
+</resources>

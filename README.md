@@ -98,6 +98,28 @@ cursors/
 
 如果指针没有变化，请先确认模块已启用、作用域包含系统框架，并重启 `system_server`；只重启 SystemUI 通常无效。
 
+## 3.0 版界面
+
+3.0 起 App 界面使用 Flutter + FlClash 的 `prism_ui` 组件库重建（源码在 `flutter_app/app`），并保留原来的 Java LSPosed 模块与 `system_server` Hook：
+
+- 连续圆角（squircle）卡片、悬浮底栏
+- 设置页：莫奈取色、跟随系统深浅色、纯黑深色、强调色与配色风格
+- 1:1 实时指针预览与热点标记
+- 图标背景与描边跟随系统动态色
+
+### 从源码构建
+
+需要 Flutter 3.50.x（Dart 3.14）与 Android SDK / NDK。`flutter_app/app/plugins_prism_ui` 是 `prism_ui` 子模块，首次克隆后先初始化：
+
+```bash
+git submodule update --init --recursive
+cd flutter_app/app
+flutter pub get
+flutter build apk --debug --target-platform android-arm64
+```
+
+产物在 `build/app/outputs/flutter-apk/app-debug.apk`。debug 构建使用原签名 keystore（`tools/cursor.keystore`，口令 `android`）。当前环境无法在 arm64 Linux 上正确生成 Android AOT 快照，所以发布包使用 debug 构建；在 x86_64 构建机上可直接用 `flutter build apk --release --target-platform android-arm64` 得到更小的正式包。
+
 ## 反馈与参与
 
 请在 [Issues](https://github.com/Rosemary-neko/CursorPack/issues) 中附上 Android 版本、ROM、LSPosed 版本和复现步骤。提交主题包或代码前，请确认内容可以公开发布。
