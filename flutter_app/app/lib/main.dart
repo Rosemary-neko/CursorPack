@@ -119,7 +119,8 @@ class _CursorPackAppState extends State<CursorPackApp> {
   @override
   Widget build(BuildContext context) {
     _ensureThemes();
-    return p.PrismApp(
+    final pageColor = _brightness == Brightness.dark ? const Color(0xFF141218) : const Color(0xFFFFFBF5);
+    final app = p.PrismApp(
       title: 'CursorPack',
       debugShowCheckedModeBanner: false,
       theme: _cachedLightTheme,
@@ -144,6 +145,16 @@ class _CursorPackAppState extends State<CursorPackApp> {
         );
       },
       home: const HomePage(),
+    );
+    return ColoredBox(
+      color: pageColor,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOut,
+        builder: (ctx, t, child) => Opacity(opacity: t, child: child),
+        child: app,
+      ),
     );
   }
 }
@@ -502,12 +513,12 @@ class _HomePageState extends State<HomePage> {
             p.IconButton(
               onPressed: _busy ? null : _refresh,
               tooltip: '刷新',
-              icon: GlyphIcon(AppGlyphs.refresh, color: cs.onSurfaceVariant),
+              icon: GlyphIcon(AppGlyphs.refresh, color: cs.onSurfaceVariant), iconSize: 28,
             ),
             p.IconButton(
               onPressed: _busy ? null : () => _run(() async => CursorPackBridge.rootAction('reboot')),
               tooltip: '重启手机',
-              icon: GlyphIcon(AppGlyphs.power, color: cs.onSurfaceVariant),
+              icon: GlyphIcon(AppGlyphs.power, color: cs.onSurfaceVariant), iconSize: 28,
             ),
           ]),
           Text('鼠标指针主题', style: p.AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant)),
@@ -801,12 +812,12 @@ class _HomePageState extends State<HomePage> {
             await _refresh();
           }),
           tooltip: '换图标',
-          icon: const GlyphIcon(AppGlyphs.proxies),
+          icon: const GlyphIcon(AppGlyphs.upload),
         ),
         p.IconButton(
           onPressed: _busy ? null : () => _showHotspot(role),
           tooltip: '热点',
-          icon: GlyphIcon(AppGlyphs.proxies, color: hasHotspot ? cs.primary : null),
+          icon: GlyphIcon(AppGlyphs.target, color: hasHotspot ? cs.primary : null),
         ),
         p.IconButton(
           onPressed: _busy ? null : () async {
@@ -818,7 +829,7 @@ class _HomePageState extends State<HomePage> {
             });
           },
           tooltip: '清除',
-          icon: const GlyphIcon(AppGlyphs.dashboard),
+          icon: const GlyphIcon(AppGlyphs.delete),
         ),
       ]),
     );
@@ -975,7 +986,7 @@ class _HomePageState extends State<HomePage> {
     final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(children: [
-        SizedBox(width: 24, height: 24, child: GlyphIcon(icon, size: 22, color: iconColor ?? cs.onSurfaceVariant)),
+        SizedBox(width: 28, height: 28, child: GlyphIcon(icon, size: 26, color: iconColor ?? cs.onSurfaceVariant)),
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: p.AppTextStyle.body.of(context)),
@@ -1015,9 +1026,8 @@ class _RoleThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: size, height: size,
-      decoration: BoxDecoration(color: context.colorScheme.surfaceContainerHighest, shape: BoxShape.circle),
       child: FutureBuilder<Uint8List?>(
         future: CursorPackBridge.previewPng(roleKey, 64),
         builder: (context, snap) {
@@ -1145,8 +1155,9 @@ class _PreviewCardState extends State<_PreviewCard> {
             final cellW = avail / slots;
             return SizedBox(
               width: double.infinity,
-              child: _loading
-                  ? SizedBox(height: cellH + 26, child: Center(child: Text('加载中…', style: p.AppTextStyle.footnote.of(context))))
+              height: cellH + 26,
+              child: _loading || _frames.isEmpty
+                  ? const SizedBox.shrink()
                   : ValueListenableBuilder<int>(
                       valueListenable: _tickNotifier,
                       builder: (ctx, tick, _) => Row(
@@ -1159,9 +1170,6 @@ class _PreviewCardState extends State<_PreviewCard> {
             );
           }),
         ),
-        const SizedBox(height: 8),
-        Text('指针按实际像素 1:1 绘制；圆点标记热点（点击点）。',
-            style: p.AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant)),
       ]),
     );
   }
@@ -1174,8 +1182,18 @@ class _PreviewCardState extends State<_PreviewCard> {
     final frame = f['frame'] as Uint8List?;
     final hotX = (f['hotX'] as num?)?.toDouble() ?? 0;
     final hotY = (f['hotY'] as num?)?.toDouble() ?? 0;
-    final w = (f['w'] as num?)?.toDouble() ?? 32;
-    final h = (f['h'] as num?)?.toDouble() ?? 32;
+    final rawW = (f['w'] as num?)?.toDouble() ?? 32;
+    final rawH = (f['h'] as num?)?.toDouble() ?? 32;
+    // Fit the rendered cursor inside the cell (mask), keeping aspect ratio so
+    // large theme scales no longer spill over the card edge.
+    final pad = 6.0;
+    final fit = [
+      1.0,
+      (cellW - pad * 2) / rawW,
+      (cellH - pad * 2) / rawH,
+    ].reduce((a, b) => a < b ? a : b).clamp(0.15, 1.0);
+    final w = rawW * fit;
+    final h = rawH * fit;
     final left = (cellW - w) / 2;
     final top = (cellH - h) / 2;
     return SizedBox(
@@ -1183,15 +1201,15 @@ class _PreviewCardState extends State<_PreviewCard> {
       width: cellW,
       height: cellH,
       child: ClipRect(
-        child: Stack(clipBehavior: Clip.none, children: [
+        child: Stack(clipBehavior: Clip.hardEdge, children: [
           if (frame != null)
             Positioned(
               left: left, top: top,
               width: w, height: h,
-              child: Image.memory(frame, width: w, height: h, fit: BoxFit.fill, filterQuality: FilterQuality.none),
+              child: Image.memory(frame, width: w, height: h, fit: BoxFit.fill, filterQuality: FilterQuality.none, gaplessPlayback: true),
             ),
           Positioned(
-            left: left + hotX - 3, top: top + hotY - 3,
+            left: left + hotX * fit - 3, top: top + hotY * fit - 3,
             child: Container(
               width: 6, height: 6,
               decoration: BoxDecoration(
@@ -1200,22 +1218,9 @@ class _PreviewCardState extends State<_PreviewCard> {
               ),
             ),
           ),
-          Positioned(
-            left: 0, right: 0, bottom: 2,
-            child: Text(_labelOf(key), textAlign: TextAlign.center,
-                style: p.AppTextStyle.caption2.of(context).copyWith(color: cs.onSurfaceVariant)),
-          ),
         ]),
       ),
     );
   }
 
-  static String _labelOf(String key) => switch (key) {
-        'arrow' => '箭头',
-        'hand' => '手型',
-        'text' => '文本',
-        'wait' => '等待',
-        'crosshair' => '十字',
-        _ => key,
-      };
 }
