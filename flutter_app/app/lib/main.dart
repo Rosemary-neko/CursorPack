@@ -561,7 +561,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final on = ok ? cs.onPrimary : cs.onError;
     final title = !_ready ? '未连接' : (!_enabled ? '已停用' : '工作中');
     final sub = _ready
-        ? '版本 3.0.11 · system_server ${_enabled ? '实时生效' : '已暂停'}'
+        ? '版本 3.0.12 · system_server ${_enabled ? '实时生效' : '已暂停'}'
         : '请在 LSPosed 中启用模块并勾选「系统框架」';
     final heroGradient = LinearGradient(
       begin: Alignment.topLeft, end: Alignment.bottomRight,
@@ -1147,7 +1147,7 @@ class _PreviewCardState extends State<_PreviewCard> {
     if (showLoading && mounted && _frames.isEmpty) setState(() => _loading = true);
     final out = <String, List<Map<String, dynamic>>>{};
     try {
-      final all = await CursorPackBridge.previewAll(48).timeout(const Duration(seconds: 5));
+      final all = await CursorPackBridge.previewAll(64).timeout(const Duration(seconds: 5));
       for (final item in all) {
         final k = item['key'] as String?;
         final raw = item['frames'];
@@ -1162,7 +1162,7 @@ class _PreviewCardState extends State<_PreviewCard> {
       for (final k in _keys) {
         futures.add(() async {
           try {
-            final f = await CursorPackBridge.previewFrames(k, 48).timeout(const Duration(seconds: 3));
+            final f = await CursorPackBridge.previewFrames(k, 64).timeout(const Duration(seconds: 3));
             if (f.isNotEmpty) out[k] = f;
           } catch (_) {}
         }());
@@ -1185,7 +1185,7 @@ class _PreviewCardState extends State<_PreviewCard> {
         for (final k in missing) {
           if (!mounted) break;
           try {
-            final f = await CursorPackBridge.previewFrames(k, 48);
+            final f = await CursorPackBridge.previewFrames(k, 64);
             if (f.isNotEmpty && mounted) setState(() => _frames[k] = f);
           } catch (_) {}
         }
@@ -1223,9 +1223,11 @@ class _PreviewCardState extends State<_PreviewCard> {
             final slots = (avail / minCellW).floor().clamp(1, 12);
             final allKeys = _keys;
             final displayable = allKeys.where((k) => (_frames[k]?.isNotEmpty ?? false)).toList();
-            // Show each role once: no duplicated cursors when there are fewer
-            // displayable roles than slots. Stretch cells to fill the row.
-            final shown = displayable.isNotEmpty ? displayable : allKeys;
+            // Fit at most `slots` cursors into one row and stretch them to fill
+            // the width. Never exceed the available width: Flutter would paint
+            // its yellow/black overflow stripe at the row's end.
+            final pool = displayable.isNotEmpty ? displayable : allKeys;
+            final shown = pool.take(slots).toList();
             final cellW = avail / shown.length.clamp(1, slots);
             return SizedBox(
               width: double.infinity,
@@ -1237,7 +1239,7 @@ class _PreviewCardState extends State<_PreviewCard> {
                       builder: (ctx, tick, _) => Row(
                         children: [
                           for (var i = 0; i < shown.length; i++)
-                            _previewCell(context, '${shown[i]}#$i', shown[i], cellW, cellH, tick),
+                            Expanded(child: _previewCell(context, '${shown[i]}#$i', shown[i], cellW, cellH, tick)),
                         ],
                       ),
                     ),
