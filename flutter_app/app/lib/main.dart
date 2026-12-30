@@ -458,8 +458,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  // Roles that are intentionally excluded from the live preview strip:
+  // no_drop / unavailable is the theme's hazard-striped "forbidden" cursor
+  // and looks like a warning tape in the preview.
+  static const _previewHidden = {'no_drop', 'unavailable'};
+
   List<String> get _previewKeys {
-    final keys = _roles.map((r) => r['key'] as String? ?? '').where((k) => k.isNotEmpty).toList();
+    final keys = _roles
+        .map((r) => r['key'] as String? ?? '')
+        .where((k) => k.isNotEmpty && !_previewHidden.contains(k))
+        .toList();
     return keys.isNotEmpty ? keys : const ['arrow', 'hand', 'text', 'wait', 'crosshair'];
   }
 
@@ -553,7 +561,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final on = ok ? cs.onPrimary : cs.onError;
     final title = !_ready ? '未连接' : (!_enabled ? '已停用' : '工作中');
     final sub = _ready
-        ? '版本 3.0.9 · system_server ${_enabled ? '实时生效' : '已暂停'}'
+        ? '版本 3.0.11 · system_server ${_enabled ? '实时生效' : '已暂停'}'
         : '请在 LSPosed 中启用模块并勾选「系统框架」';
     final heroGradient = LinearGradient(
       begin: Alignment.topLeft, end: Alignment.bottomRight,
@@ -1079,7 +1087,7 @@ class _PreviewCard extends StatefulWidget {
 }
 
 class _PreviewCardState extends State<_PreviewCard> {
-  List<String> get _keys => widget.keys;
+  List<String> get _keys => widget.keys.where((k) => k != 'no_drop' && k != 'unavailable').toList();
   final Map<String, List<Map<String, dynamic>>> _frames = {};
   int _tick = 0;
   Timer? _timer;
