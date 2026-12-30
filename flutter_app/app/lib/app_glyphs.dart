@@ -26,158 +26,184 @@ abstract final class AppGlyphs {
     ], closed: true),
   ]);
 
-  // ---- Additional filled dock-style glyphs ----
-  /// Theme package: stacked layers.
+  // ---- Additional filled dock-style glyphs (same visual weight as the dock) ----
+  /// Theme package: rounded stacked layers.
   static const themePack = Glyph([
     GlyphPolyline([
-      GlyphVertex(12, 3.2, 2.2),
-      GlyphVertex(21, 8.0, 2.2),
-      GlyphVertex(12, 12.8, 2.2),
-      GlyphVertex(3, 8.0, 2.2),
+      GlyphVertex(12, 3.4, 2.4),
+      GlyphVertex(20.6, 8.0, 2.4),
+      GlyphVertex(12, 12.6, 2.4),
+      GlyphVertex(3.4, 8.0, 2.4),
     ], closed: true),
     GlyphPolyline([
-      GlyphVertex(4.2, 12.4, 1.6),
-      GlyphVertex(12, 16.8, 1.6),
-      GlyphVertex(19.8, 12.4, 1.6),
-    ], role: GlyphRole.detail),
+      GlyphVertex(3.8, 11.2, 2.0),
+      GlyphVertex(12, 15.6, 2.0),
+      GlyphVertex(20.2, 11.2, 2.0),
+    ], closed: true),
     GlyphPolyline([
-      GlyphVertex(4.2, 16.4, 1.6),
-      GlyphVertex(12, 20.8, 1.6),
-      GlyphVertex(19.8, 16.4, 1.6),
-    ], role: GlyphRole.detail),
+      GlyphVertex(3.8, 15.4, 2.0),
+      GlyphVertex(12, 19.8, 2.0),
+      GlyphVertex(20.2, 15.4, 2.0),
+    ], closed: true),
   ]);
 
-  /// Export/share: box with arrow.
+  /// Share / export: rounded tray with arrow.
   static const shareBox = Glyph([
     GlyphPolyline([
-      GlyphVertex(4.6, 15.8, 2.4),
-      GlyphVertex(4.6, 20.2, 2.4),
-      GlyphVertex(19.4, 20.2, 2.4),
-      GlyphVertex(19.4, 15.8, 2.4),
+      GlyphVertex(4.4, 13.6, 2.6),
+      GlyphVertex(4.4, 20.2, 2.6),
+      GlyphVertex(19.6, 20.2, 2.6),
+      GlyphVertex(19.6, 13.6, 2.6),
     ], closed: true),
-    GlyphPolyline([
-      GlyphVertex(12, 14.8, 1.6),
-      GlyphVertex(12, 3.4, 1.6),
-    ], role: GlyphRole.detail),
-    GlyphPolyline([
-      GlyphVertex(7.6, 8.2, 1.4),
-      GlyphVertex(12, 3.4, 1.6),
-      GlyphVertex(16.4, 8.2, 1.4),
-    ], role: GlyphRole.detail),
-  ]);
-
-  /// Speed: gauge.
-  static const gauge = Glyph([
-    GlyphArc(12, 12, 8.2, math.pi * 0.15, math.pi * 1.7),
-    GlyphPolyline([
-      GlyphVertex(12, 12, 1.4),
-      GlyphVertex(16.0, 8.0, 1.4),
-    ], role: GlyphRole.detail),
-    GlyphCircle(12, 12, 1.6, role: GlyphRole.detail, solid: true),
-  ]);
-
-  /// Scale / resize: diagonal arrows.
-  static const scaleArrows = Glyph([
-    GlyphPolyline([
-      GlyphVertex(4.6, 19.4, 1.6),
-      GlyphVertex(4.6, 12.6, 1.6),
-    ]),
-    GlyphPolyline([
-      GlyphVertex(4.6, 19.4, 1.6),
-      GlyphVertex(11.4, 19.4, 1.6),
-    ]),
-    GlyphPolyline([
-      GlyphVertex(4.6, 19.4, 1.6),
-      GlyphVertex(19.4, 4.6, 1.6),
-    ]),
-    GlyphPolyline([
-      GlyphVertex(19.4, 4.6, 1.6),
-      GlyphVertex(12.6, 4.6, 1.6),
-    ]),
-    GlyphPolyline([
-      GlyphVertex(19.4, 4.6, 1.6),
-      GlyphVertex(19.4, 11.4, 1.6),
-    ]),
-  ]);
-
-  /// Animation: play triangle in rounded circle.
-  static const playCircle = Glyph([
-    GlyphCircle(12, 12, 8.6),
-    GlyphPath('M 9.4 7.8 L 16.2 12 L 9.4 16.2 Z', role: GlyphRole.detail, solid: true),
-  ]);
-
-  /// Touch point: concentric circle + dot.
-  static const touchPoint = Glyph([
-    GlyphCircle(12, 12, 8.4),
-    GlyphCircle(12, 12, 4.6, role: GlyphRole.detail),
-    GlyphCircle(12, 12, 1.8, role: GlyphRole.detail, solid: true),
-  ]);
-
-  /// Root: shield with check.
-  static const shieldCheck = Glyph([
     GlyphPolyline([
       GlyphVertex(12, 3.2, 2.2),
-      GlyphVertex(19.2, 5.8, 1.8),
-      GlyphVertex(18.4, 14.2, 1.8),
-      GlyphVertex(12, 20.8, 2.2),
-      GlyphVertex(5.6, 14.2, 1.8),
-      GlyphVertex(4.8, 5.8, 1.8),
+      GlyphVertex(16.8, 8.4, 2.0),
+      GlyphVertex(13.4, 8.4, 2.0),
+      GlyphVertex(13.4, 15.4, 2.0),
+      GlyphVertex(10.6, 15.4, 2.0),
+      GlyphVertex(10.6, 8.4, 2.0),
+      GlyphVertex(7.2, 8.4, 2.0),
+    ], closed: true),
+  ]);
+
+  /// Speed gauge: filled dial with needle.
+  static const gauge = Glyph([
+    GlyphCircle(12, 12, 8.8),
+    GlyphPolyline([
+      GlyphVertex(12, 12, 1.8),
+      GlyphVertex(16.4, 7.6, 1.8),
+    ], role: GlyphRole.detail),
+    GlyphCircle(12, 12, 2.0, role: GlyphRole.detail, solid: true),
+  ]);
+
+  /// Scale / resize: diagonal double arrow.
+  static const scaleArrows = Glyph([
+    GlyphPolyline([
+      GlyphVertex(4.4, 19.6, 2.0),
+      GlyphVertex(4.4, 11.6, 2.0),
+    ], role: GlyphRole.line),
+    GlyphPolyline([
+      GlyphVertex(4.4, 19.6, 2.0),
+      GlyphVertex(12.4, 19.6, 2.0),
+    ], role: GlyphRole.line),
+    GlyphPolyline([
+      GlyphVertex(4.4, 19.6, 2.0),
+      GlyphVertex(19.6, 4.4, 2.0),
+    ], role: GlyphRole.line),
+    GlyphPolyline([
+      GlyphVertex(19.6, 4.4, 2.0),
+      GlyphVertex(11.6, 4.4, 2.0),
+    ], role: GlyphRole.line),
+    GlyphPolyline([
+      GlyphVertex(19.6, 4.4, 2.0),
+      GlyphVertex(19.6, 12.4, 2.0),
+    ], role: GlyphRole.line),
+  ]);
+
+  /// Animation: filled circle with play triangle cut out.
+  static const playCircle = Glyph([
+    GlyphCircle(12, 12, 9.0),
+    GlyphPath('M 9.6 7.6 L 16.6 12 L 9.6 16.4 Z', role: GlyphRole.detail, solid: true),
+  ]);
+
+  /// Touch point: filled ring + center dot.
+  static const touchPoint = Glyph([
+    GlyphCircle(12, 12, 8.8),
+    GlyphCircle(12, 12, 4.6, role: GlyphRole.detail),
+    GlyphCircle(12, 12, 2.0, role: GlyphRole.line, solid: true),
+  ]);
+
+  /// Root: filled shield with check cut out.
+  static const shieldCheck = Glyph([
+    GlyphPolyline([
+      GlyphVertex(12, 3.0, 2.4),
+      GlyphVertex(19.4, 5.8, 2.0),
+      GlyphVertex(18.6, 14.4, 2.0),
+      GlyphVertex(12, 21.0, 2.4),
+      GlyphVertex(5.4, 14.4, 2.0),
+      GlyphVertex(4.6, 5.8, 2.0),
     ], closed: true),
     GlyphPolyline([
-      GlyphVertex(8.2, 11.8, 1.4),
-      GlyphVertex(11.2, 14.8, 1.4),
-      GlyphVertex(15.8, 9.2, 1.4),
+      GlyphVertex(8.0, 11.8, 1.8),
+      GlyphVertex(11.2, 15.0, 1.8),
+      GlyphVertex(16.2, 9.0, 1.8),
     ], role: GlyphRole.detail),
   ]);
 
-  /// LSPosed scope: puzzle piece.
+  /// LSPosed scope: square puzzle piece with compact square tabs.
   static const scopePiece = Glyph([
-    GlyphPath('M 5 8 H 9 A 2 2 0 1 1 13 8 H 17 A 2 2 0 0 1 19 10 V 13 A 2 2 0 1 1 19 17 V 19 A 2 2 0 0 1 17 21 H 5 A 2 2 0 0 1 3 19 V 10 A 2 2 0 0 1 5 8 Z'),
+    GlyphPolyline([
+      GlyphVertex(4.4, 5.4, 1.4),
+      GlyphVertex(19.6, 5.4, 1.4),
+      GlyphVertex(19.6, 19.6, 1.4),
+      GlyphVertex(4.4, 19.6, 1.4),
+    ], closed: true),
+    // square top tab
+    GlyphPolyline([
+      GlyphVertex(9.0, 5.4, 0.6),
+      GlyphVertex(9.0, 2.6, 0.6),
+      GlyphVertex(15.0, 2.6, 0.6),
+      GlyphVertex(15.0, 5.4, 0.6),
+    ], closed: true),
+    // square right tab
+    GlyphPolyline([
+      GlyphVertex(19.6, 9.4, 0.6),
+      GlyphVertex(22.2, 9.4, 0.6),
+      GlyphVertex(22.2, 15.0, 0.6),
+      GlyphVertex(19.6, 15.0, 0.6),
+    ], closed: true),
+    // square notch cut out of left edge
+    GlyphPolyline([
+      GlyphVertex(4.4, 10.0, 0.6),
+      GlyphVertex(2.2, 10.0, 0.6),
+      GlyphVertex(2.2, 14.8, 0.6),
+      GlyphVertex(4.4, 14.8, 0.6),
+    ], role: GlyphRole.detail, closed: true),
   ]);
 
-  /// Import package: box with plus.
+  /// Import package: rounded box with plus cut out.
   static const packagePlus = Glyph([
     GlyphPolyline([
-      GlyphVertex(4.6, 6.2, 2.4),
-      GlyphVertex(19.4, 6.2, 2.4),
-      GlyphVertex(19.4, 20.2, 2.4),
-      GlyphVertex(4.6, 20.2, 2.4),
+      GlyphVertex(4.4, 5.8, 2.8),
+      GlyphVertex(19.6, 5.8, 2.8),
+      GlyphVertex(19.6, 20.2, 2.8),
+      GlyphVertex(4.4, 20.2, 2.8),
     ], closed: true),
     GlyphPolyline([
-      GlyphVertex(12, 9.4, 1.6),
-      GlyphVertex(12, 17.0, 1.6),
+      GlyphVertex(12, 8.6, 2.0),
+      GlyphVertex(12, 17.4, 2.0),
     ], role: GlyphRole.detail),
     GlyphPolyline([
-      GlyphVertex(8.2, 13.2, 1.6),
-      GlyphVertex(15.8, 13.2, 1.6),
+      GlyphVertex(7.8, 13.0, 2.0),
+      GlyphVertex(16.2, 13.0, 2.0),
     ], role: GlyphRole.detail),
   ]);
 
-  /// Monitor / display.
+  /// Monitor / display: filled screen with stand.
   static const display = Glyph([
     GlyphPolyline([
-      GlyphVertex(4.2, 4.8, 2.4),
-      GlyphVertex(19.8, 4.8, 2.4),
-      GlyphVertex(19.8, 15.2, 2.4),
-      GlyphVertex(4.2, 15.2, 2.4),
+      GlyphVertex(4.0, 4.6, 2.8),
+      GlyphVertex(20.0, 4.6, 2.8),
+      GlyphVertex(20.0, 15.6, 2.8),
+      GlyphVertex(4.0, 15.6, 2.8),
     ], closed: true),
     GlyphPolyline([
-      GlyphVertex(12, 15.4, 1.4),
-      GlyphVertex(12, 20.0, 1.4),
-    ], role: GlyphRole.detail),
+      GlyphVertex(12, 15.8, 2.0),
+      GlyphVertex(12, 20.4, 2.0),
+    ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(8.0, 20.2, 1.4),
-      GlyphVertex(16.0, 20.2, 1.4),
-    ], role: GlyphRole.detail),
+      GlyphVertex(7.6, 20.4, 2.0),
+      GlyphVertex(16.4, 20.4, 2.0),
+    ], role: GlyphRole.line),
   ]);
 
-  /// Info / help: circle with i.
+  /// Info: filled circle with i cut out.
   static const infoCircle = Glyph([
-    GlyphCircle(12, 12, 8.6),
-    GlyphCircle(12, 8.0, 1.3, role: GlyphRole.detail, solid: true),
+    GlyphCircle(12, 12, 9.0),
+    GlyphCircle(12, 7.8, 1.5, role: GlyphRole.detail, solid: true),
     GlyphPolyline([
-      GlyphVertex(12, 11.2, 1.2),
-      GlyphVertex(12, 16.4, 1.2),
+      GlyphVertex(12, 11.0, 1.6),
+      GlyphVertex(12, 16.8, 1.6),
     ], role: GlyphRole.detail),
   ]);
 

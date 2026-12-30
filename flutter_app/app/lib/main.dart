@@ -496,7 +496,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         sliver: SliverToBoxAdapter(
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
-              child: Column(children: [
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 _heroCard(context),
                 const SizedBox(height: 14),
                 _statTiles(context),
@@ -506,7 +506,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             const SizedBox(width: 18),
             Expanded(
-              child: Column(children: [
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 _PreviewCard(keys: _previewKeys, refreshToken: _previewTick),
                 const SizedBox(height: 14),
                 _quickActionsCard(context),
@@ -557,7 +557,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       begin: Alignment.topLeft, end: Alignment.bottomRight,
       colors: [base, Color.lerp(base, cs.surface, 0.28)!],
     );
-    return SquircleCard(
+    return SizedBox(
+      width: double.infinity,
+      child: SquircleCard(
       radius: 32,
       color: base,
       gradient: heroGradient,
@@ -607,6 +609,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ],
         ]),
       ]),
+      ),
     );
   }
 
@@ -658,7 +661,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ('动画速度', '${_speed.toStringAsFixed(2)}×'),
       ('服务状态', _ready ? '已连接 · 实时生效' : '未连接'),
     ];
-    return SquircleCard(
+    return SizedBox(
+      width: double.infinity,
+      child: SquircleCard(
       radius: 24,
       color: p.SurfaceLevel.card.colorOf(cs),
       padding: const EdgeInsets.fromLTRB(18, 6, 18, 6),
@@ -675,6 +680,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           if (i < rows.length - 1) Container(height: 1, color: cs.outlineVariant.withValues(alpha: 0.45)),
         ],
       ]),
+      ),
     );
   }
 
@@ -1085,7 +1091,7 @@ class _PreviewCardState extends State<_PreviewCard> {
     widget.refreshToken?.addListener(_onRefreshToken);
   }
 
-  void _onRefreshToken() => _load(showLoading: true);
+  void _onRefreshToken() => _load();
 
   @override
   void didUpdateWidget(covariant _PreviewCard oldWidget) {
@@ -1125,21 +1131,30 @@ class _PreviewCardState extends State<_PreviewCard> {
   Future<void> _load({bool showLoading = false}) async {
     if (_loadingFrames) return;
     _loadingFrames = true;
-    if (showLoading && mounted) setState(() => _loading = true);
+    if (showLoading && mounted && _frames.isEmpty) setState(() => _loading = true);
     final out = <String, List<Map<String, dynamic>>>{};
-    try {
-      final all = await CursorPackBridge.previewAll(64);
-      for (final item in all) {
-        final k = item['key'] as String?;
-        final raw = item['frames'];
-        if (k == null || raw is! List) continue;
-        final list = raw.map((e) => (e as Map).cast<String, dynamic>()).toList();
-        if (list.isNotEmpty) out[k] = list;
+    Future<bool> fetchAll() async {
+      try {
+        final all = await CursorPackBridge.previewAll(48).timeout(const Duration(seconds: 4));
+        out.clear();
+        for (final item in all) {
+          final k = item['key'] as String?;
+          final raw = item['frames'];
+          if (k == null || raw is! List) continue;
+          final list = raw.map((e) => (e as Map).cast<String, dynamic>()).toList();
+          if (list.isNotEmpty) out[k] = list;
+        }
+        return out.isNotEmpty;
+      } catch (_) {
+        return false;
       }
-    } catch (_) {
+    }
+    var ok = await fetchAll();
+    if (!ok) ok = await fetchAll();
+    if (!ok) {
       for (final k in _keys) {
         try {
-          final f = await CursorPackBridge.previewFrames(k, 64);
+          final f = await CursorPackBridge.previewFrames(k, 64).timeout(const Duration(seconds: 2));
           if (f.isNotEmpty) out[k] = f;
         } catch (_) {}
       }
@@ -1179,11 +1194,10 @@ class _PreviewCardState extends State<_PreviewCard> {
             final slots = (avail / minCellW).floor().clamp(1, 12);
             final allKeys = _keys;
             final displayable = allKeys.where((k) => (_frames[k]?.isNotEmpty ?? false)).toList();
-            final pool = displayable.isNotEmpty ? displayable : allKeys;
-            final shown = <String>[
-              for (var i = 0; i < slots; i++) pool[i % pool.length],
-            ];
-            final cellW = avail / slots;
+            // Show each role once: no duplicated cursors when there are fewer
+            // displayable roles than slots. Stretch cells to fill the row.
+            final shown = displayable.isNotEmpty ? displayable : allKeys.take(slots).toList();
+            final cellW = avail / shown.length.clamp(1, slots);
             return SizedBox(
               width: double.infinity,
               height: cellH + 26,

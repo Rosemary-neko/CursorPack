@@ -501,14 +501,22 @@ public final class CursorBridge {
                 }
                 case "previewAll": {
                     Map<?, ?> a = (Map<?, ?>) call.arguments;
-                    final int size = a.get("size") instanceof Number ? ((Number) a.get("size")).intValue() : 64;
+                    final int size = a.get("size") instanceof Number ? ((Number) a.get("size")).intValue() : 48;
                     runAsync(result, () -> {
                         final List<Map<String, Object>> all = new ArrayList<>();
                         for (CursorRoles.Role r : CursorRoles.ROLES) {
+                            List<Map<String, Object>> frames = renderRoleFrames(r.key, size);
+                            if (frames.size() > 4) {
+                                // Preview only needs a short loop; fewer frames keep the
+                                // first paint and refresh fast on low-end devices.
+                                List<Map<String, Object>> trimmed = new ArrayList<>(4);
+                                for (int i = 0; i < 4; i++) trimmed.add(frames.get(i * frames.size() / 4));
+                                frames = trimmed;
+                            }
                             Map<String, Object> one = new LinkedHashMap<>();
                             one.put("key", r.key);
                             one.put("label", r.label);
-                            one.put("frames", renderRoleFrames(r.key, size));
+                            one.put("frames", frames);
                             all.add(one);
                         }
                         return all;
