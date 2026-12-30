@@ -711,11 +711,11 @@ class _HomePageState extends State<HomePage> {
                   }),
                   trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
               _divider(context),
-              _row(context, icon: AppGlyphs.export, title: '导出当前搭配', subtitle: '导出为 Windows 主题包 (.zip)',
+              _row(context, icon: AppGlyphs.settings, title: '导出当前搭配', subtitle: '导出为 Windows 主题包 (.zip)',
                   onTap: _busy ? null : () => _run(CursorPackBridge.exportZip),
                   trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
               _divider(context),
-              _row(context, icon: AppGlyphs.export, title: '导出原生主题包', subtitle: '导出为 CursorPack 原生格式 (.zip)',
+              _row(context, icon: AppGlyphs.settings, title: '导出原生主题包', subtitle: '导出为 CursorPack 原生格式 (.zip)',
                   onTap: _busy ? null : () => _run(CursorPackBridge.exportNativeZip),
                   trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
             ]),
@@ -818,7 +818,7 @@ class _HomePageState extends State<HomePage> {
             });
           },
           tooltip: '清除',
-          icon: const GlyphIcon(AppGlyphs.delete),
+          icon: const GlyphIcon(AppGlyphs.dashboard),
         ),
       ]),
     );
@@ -850,7 +850,7 @@ class _HomePageState extends State<HomePage> {
                     _saveAppearance();
                   })),
               _divider(context),
-              _row(context, icon: AppGlyphs.pureBlack, title: '纯黑深色',
+              _row(context, icon: AppGlyphs.dashboard, title: '纯黑深色',
                   subtitle: '仅深色模式生效',
                   trailing: p.Switch(value: _pureBlack, onChanged: (v) {
                     setState(() => _pureBlack = v);
@@ -906,14 +906,14 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 8),
           _card(context, padding: EdgeInsets.zero,
             child: Column(children: [
-              _row(context, icon: AppGlyphs.verified, title: '检测 Root', subtitle: '执行 su -c id',
+              _row(context, icon: AppGlyphs.settings, title: '检测 Root', subtitle: '执行 su -c id',
                   onTap: _busy ? null : () => _rootAction('id', '检测 Root')),
               _divider(context),
               _row(context, icon: AppGlyphs.refresh, title: '重启系统界面', subtitle: '杀死 com.android.systemui，系统界面会自动重启',
                   onTap: _busy ? null : () => _rootAction('systemui', '重启系统界面',
                       '将用 Root 杀死 com.android.systemui 进程，系统界面会自动重启。\n注意：鼠标指针由 system_server 绘制，重启系统界面不会改变指针，只用于界面刷新。')),
               _divider(context),
-              _row(context, icon: AppGlyphs.sync, title: '软重启 system_server', subtitle: '杀死 system_server，黑屏几秒到十几秒后自动恢复',
+              _row(context, icon: AppGlyphs.refresh, title: '软重启 system_server', subtitle: '杀死 system_server，黑屏几秒到十几秒后自动恢复',
                   onTap: _busy ? null : () => _rootAction('system_server', '软重启 system_server',
                       '将用 Root 杀死 system_server 进程，系统会自动软重启（黑屏几秒到十几秒）。\nLSPosed 会重新注入模块，鼠标指针主题随之生效。需要 Root 权限。')),
               _divider(context),
@@ -1130,22 +1130,29 @@ class _PreviewCardState extends State<_PreviewCard> {
           color: cs.surfaceContainerHighest,
           child: LayoutBuilder(builder: (ctx, cons) {
             final avail = cons.maxWidth;
-            // Fill the row: show as many roles as fit at a comfortable cell width,
-            // and stretch the cells to use the whole width (no empty tail).
-            const minCellW = 64.0;
-            final cols = (avail / minCellW).floor().clamp(1, _keys.length);
-            final cellW = avail / cols;
+            // Single row, like the reference: fill every slot across the width.
+            // If there are fewer roles than slots, cycle through the ones that
+            // actually have a displayable cursor so the row stays full.
             final cellH = MediaQuery.orientationOf(context) == Orientation.landscape ? 96.0 : 116.0;
-            final visibleKeys = _keys;
+            final minCellW = 64.0;
+            final slots = (avail / minCellW).floor().clamp(1, 12);
+            final allKeys = _keys;
+            final displayable = allKeys.where((k) => (_frames[k]?.isNotEmpty ?? false)).toList();
+            final pool = displayable.isNotEmpty ? displayable : allKeys;
+            final shown = <String>[
+              for (var i = 0; i < slots; i++) pool[i % pool.length],
+            ];
+            final cellW = avail / slots;
             return SizedBox(
               width: double.infinity,
               child: _loading
                   ? SizedBox(height: cellH + 26, child: Center(child: Text('加载中…', style: p.AppTextStyle.footnote.of(context))))
                   : ValueListenableBuilder<int>(
                       valueListenable: _tickNotifier,
-                      builder: (ctx, tick, _) => Wrap(
+                      builder: (ctx, tick, _) => Row(
                         children: [
-                          for (final k in visibleKeys) _previewCell(context, k, cellW, cellH, tick),
+                          for (var i = 0; i < shown.length; i++)
+                            _previewCell(context, '${shown[i]}#$i', shown[i], cellW, cellH, tick),
                         ],
                       ),
                     ),
@@ -1159,7 +1166,7 @@ class _PreviewCardState extends State<_PreviewCard> {
     );
   }
 
-  Widget _previewCell(BuildContext context, String key, double cellW, double cellH, int tick) {
+  Widget _previewCell(BuildContext context, String cellId, String key, double cellW, double cellH, int tick) {
     final cs = context.colorScheme;
     final frames = _frames[key];
     if (frames == null || frames.isEmpty) return SizedBox(width: cellW, height: cellH);
@@ -1172,6 +1179,7 @@ class _PreviewCardState extends State<_PreviewCard> {
     final left = (cellW - w) / 2;
     final top = (cellH - h) / 2;
     return SizedBox(
+      key: ValueKey(cellId),
       width: cellW,
       height: cellH,
       child: ClipRect(
