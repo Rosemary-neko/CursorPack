@@ -101,16 +101,29 @@ class _CursorPackAppState extends State<CursorPackApp> {
         _ => _brightness == Brightness.dark ? p.ThemeMode.dark : p.ThemeMode.light,
       };
 
+  String _themeKey = '';
+  p.ThemeData? _cachedLightTheme;
+  p.ThemeData? _cachedDarkTheme;
+
+  void _ensureThemes() {
+    final style = _styleOf(_colorStyle);
+    final Color lightSeed = _monet ? (_systemLightSeed ?? _lightSeed ?? const Color(0xFF6750A4)) : Color(_accent);
+    final Color darkSeed = _monet ? (_systemDarkSeed ?? _darkSeed ?? const Color(0xFF8E7CC3)) : Color(_accent);
+    final key = '${lightSeed.toARGB32()}|${darkSeed.toARGB32()}|${style.name}|$_pureBlack';
+    if (key == _themeKey && _cachedLightTheme != null && _cachedDarkTheme != null) return;
+    _themeKey = key;
+    _cachedLightTheme = buildTheme(brightness: Brightness.light, seedColor: lightSeed, style: style);
+    _cachedDarkTheme = buildTheme(brightness: Brightness.dark, seedColor: darkSeed, style: style, pureBlack: _pureBlack);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final style = _styleOf(_colorStyle);
-    final lightSeed = _monet ? (_systemLightSeed ?? _lightSeed) : Color(_accent);
-    final darkSeed = _monet ? (_systemDarkSeed ?? _darkSeed) : Color(_accent);
+    _ensureThemes();
     return p.PrismApp(
       title: 'CursorPack',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(brightness: Brightness.light, seedColor: lightSeed, style: style),
-      darkTheme: buildTheme(brightness: Brightness.dark, seedColor: darkSeed, style: style, pureBlack: _pureBlack),
+      theme: _cachedLightTheme,
+      darkTheme: _cachedDarkTheme,
       themeMode: _modeOf(),
       localizationsDelegates: uiLocalizationsDelegates,
       supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
@@ -400,7 +413,7 @@ class _HomePageState extends State<HomePage> {
         ),
         PositionedDirectional(
           start: 0, end: 0, bottom: 0,
-          child: p.NavigationDock(
+          child: SafeArea(top: false, child: p.NavigationDock(
             destinations: const [
               p.NavigationDockDestination(glyph: AppGlyphs.dashboard, label: '状态'),
               p.NavigationDockDestination(glyph: AppGlyphs.sun, label: '主题'),
@@ -409,7 +422,7 @@ class _HomePageState extends State<HomePage> {
             ],
             selectedIndex: _tab,
             onSelected: (i) => setState(() => _tab = i),
-          ),
+          )),
         ),
       ]),
     );
@@ -789,7 +802,7 @@ class _HomePageState extends State<HomePage> {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        padding: EdgeInsets.fromLTRB(MediaQuery.orientationOf(context) == Orientation.landscape ? 28 : 20, 8, MediaQuery.orientationOf(context) == Orientation.landscape ? 28 : 20, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: p.AppTextStyle.largeTitle.of(context)),
           const SizedBox(height: 2),
@@ -910,7 +923,12 @@ class _PreviewCardState extends State<_PreviewCard> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  bool _loadingFrames = false;
+
+  Future<void> _load({bool showLoading = false}) async {
+    if (_loadingFrames) return;
+    _loadingFrames = true;
+    if (showLoading && mounted) setState(() => _loading = true);
     final out = <String, List<Map<String, dynamic>>>{};
     for (final k in _keys) {
       try {
@@ -918,6 +936,7 @@ class _PreviewCardState extends State<_PreviewCard> {
         if (f.isNotEmpty) out[k] = f;
       } catch (_) {}
     }
+    _loadingFrames = false;
     if (!mounted) return;
     setState(() {
       _frames..clear()..addAll(out);
@@ -935,7 +954,7 @@ class _PreviewCardState extends State<_PreviewCard> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text('实时预览', style: p.AppTextStyle.headline.of(context))),
-          p.IconButton(onPressed: () { setState(() => _loading = true); _load(); },
+          p.IconButton(onPressed: () => _load(showLoading: true),
               tooltip: '刷新预览', icon: const GlyphIcon(AppGlyphs.refresh)),
         ]),
         const SizedBox(height: 8),
@@ -943,7 +962,7 @@ class _PreviewCardState extends State<_PreviewCard> {
           radius: 20,
           color: cs.surfaceContainerHighest,
           child: SizedBox(
-            height: 150,
+            height: MediaQuery.orientationOf(context) == Orientation.landscape ? 118 : 150,
             width: double.infinity,
             child: _loading
                 ? Center(child: Text('加载中…', style: p.AppTextStyle.footnote.of(context)))

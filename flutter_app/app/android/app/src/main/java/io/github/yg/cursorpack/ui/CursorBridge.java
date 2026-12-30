@@ -48,6 +48,7 @@ public final class CursorBridge {
     private final MethodChannel channel;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final RemoteStore store;
+    private final java.util.concurrent.ExecutorService saveExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
     private final Map<String, CursorImage> previewImages = new HashMap<>();
     private final Map<String, byte[]> rawFiles = new HashMap<>();
     private boolean settingMonet = true;
@@ -197,7 +198,9 @@ public final class CursorBridge {
         config.overrides.putAll(uploaded);
         previewImages.clear();
         previewImages.putAll(decoded);
-        saveSync();
+        final CursorConfig snapshot = config.copy();
+        store.saveConfig(snapshot, null);
+        emitState();
         deleteDir(tmp);
     }
 
@@ -216,7 +219,9 @@ public final class CursorBridge {
         config.overrides.put(role, remoteName);
         previewImages.put(role, img);
         rawFiles.put(role, bytes);
-        saveSync();
+        final CursorConfig snapshot = config.copy();
+        store.saveConfig(snapshot, null);
+        emitState();
     }
 
 
@@ -308,11 +313,11 @@ public final class CursorBridge {
                     if (a.get("themeName") instanceof String) config.themeName = (String) a.get("themeName");
                     if (a.get("scale") instanceof Number) config.scale = ((Number) a.get("scale")).floatValue();
                     if (a.get("speed") instanceof Number) config.speed = ((Number) a.get("speed")).floatValue();
-                    Thread t = new Thread(() -> {
-                        try { store.saveConfig(config, null); main.post(() -> result.success(null)); }
+                    final CursorConfig snapshot = config.copy();
+                    saveExecutor.execute(() -> {
+                        try { store.saveConfig(snapshot, null); main.post(() -> result.success(null)); }
                         catch (Throwable e) { main.post(() -> result.error("save", e.getMessage(), null)); }
-                    }, "cursor-save");
-                    t.start();
+                    });
                     return;
                 }
                 case "selectTheme": {
@@ -331,7 +336,17 @@ public final class CursorBridge {
                         }
                     }
                     previewImages.clear();
-                    saveSync();
+                    if (!store.isReady()) {
+                        result.error("not_ready", "LSPosed 服务未连接", null);
+                        break;
+                    }
+                    final CursorConfig snapshot = config.copy();
+                    try {
+                        store.saveConfig(snapshot, null);
+                    } catch (Throwable e) {
+                        result.error("save", String.valueOf(e.getMessage()), null);
+                        break;
+                    }
                     emitState();
                     result.success(null); break;
                 }
