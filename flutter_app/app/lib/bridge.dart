@@ -68,6 +68,11 @@ class CursorPackBridge {
     final r = await _ch.invokeMethod<Uint8List>('previewPng', {'role': roleKey, 'size': size});
     return r;
   }
+  static Future<List<Map<String, dynamic>>> previewAll(int size) async {
+    final r = await _ch.invokeMethod<List<dynamic>>('previewAll', {'size': size});
+    return (r ?? []).map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
   static Future<List<Map<String, dynamic>>> previewFrames(String roleKey, int size) async {
     final r = await _ch.invokeMethod<List<dynamic>>('previewFrames', {'role': roleKey, 'size': size});
     return (r ?? []).map((e) {

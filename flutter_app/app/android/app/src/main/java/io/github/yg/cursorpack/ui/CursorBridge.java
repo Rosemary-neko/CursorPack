@@ -52,6 +52,8 @@ public final class CursorBridge {
     private final java.util.concurrent.ExecutorService saveExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
     private final Map<String, CursorImage> previewImages = new HashMap<>();
     private final Map<String, byte[]> rawFiles = new HashMap<>();
+    private final Map<String, List<Map<String, Object>>> frameCache = new HashMap<>();
+    private String frameCacheKey = "";
     private boolean settingMonet = true;
     private int settingAccent = 0xFF6750A4;
     private String settingColorStyle = "vivid";
@@ -210,6 +212,7 @@ public final class CursorBridge {
         config.overrides.clear();
         config.overrides.putAll(uploaded);
         previewImages.clear();
+        frameCache.clear(); frameCacheKey = "";
         previewImages.putAll(decoded);
         final CursorConfig snapshot = config.copy();
         store.saveConfig(snapshot, null);
@@ -363,6 +366,7 @@ public final class CursorBridge {
                         }
                     }
                     previewImages.clear();
+                    frameCache.clear(); frameCacheKey = "";
                     if (!store.isReady()) {
                         result.error("not_ready", "LSPosed 服务未连接", null);
                         break;
@@ -490,21 +494,32 @@ public final class CursorBridge {
                 }
                 case "previewFrames": {
                     Map<?, ?> a = (Map<?, ?>) call.arguments;
-                    String role = (String) a.get("role");
-                    int size = a.get("size") instanceof Number ? ((Number) a.get("size")).intValue() : 80;
-                    final List<Map<String, Object>> frames = renderRoleFrames(role, size);
-                    result.success(frames);
+                    final String role = (String) a.get("role");
+                    final int size = a.get("size") instanceof Number ? ((Number) a.get("size")).intValue() : 80;
+                    runAsync(result, () -> renderRoleFrames(role, size));
+                    break;
+                }
+                case "previewAll": {
+                    Map<?, ?> a = (Map<?, ?>) call.arguments;
+                    final int size = a.get("size") instanceof Number ? ((Number) a.get("size")).intValue() : 64;
+                    runAsync(result, () -> {
+                        final List<Map<String, Object>> all = new ArrayList<>();
+                        for (CursorRoles.Role r : CursorRoles.ROLES) {
+                            Map<String, Object> one = new LinkedHashMap<>();
+                            one.put("key", r.key);
+                            one.put("label", r.label);
+                            one.put("frames", renderRoleFrames(r.key, size));
+                            all.add(one);
+                        }
+                        return all;
+                    });
                     break;
                 }
                 case "previewPng": {
                     Map<?, ?> a = (Map<?, ?>) call.arguments;
-                    String role = (String) a.get("role");
-                    int size = a.get("size") instanceof Number ? ((Number) a.get("size")).intValue() : 96;
-                    byte[] png = renderRolePng(role, size);
-                    if (png == null) result.success(null);
-                    else {
-                        result.success(png);
-                    }
+                    final String role = (String) a.get("role");
+                    final int size = a.get("size") instanceof Number ? ((Number) a.get("size")).intValue() : 96;
+                    runAsync(result, () -> renderRolePng(role, size));
                     break;
                 }
                 default: result.notImplemented();
@@ -530,7 +545,7 @@ public final class CursorBridge {
         }, "cursor-bridge").start();
     }
 
-    private Bitmap roleBitmap(String role, int size) {
+    private synchronized Bitmap roleBitmap(String role, int size) {
         String ov = config.overrides.get(role);
         if (ov == null || "@builtin".equals(ov)) {
             String ref = config.themeRef.startsWith("@builtin:") ? config.themeRef : "@builtin:win11";
@@ -556,7 +571,16 @@ public final class CursorBridge {
         return scaled;
     }
 
-    private List<Map<String, Object>> renderRoleFrames(String role, int size) {
+    private String previewKey() {
+        return config.version + "|" + config.speed + "|" + config.scale + "|" + config.themeRef + "|" + config.overrides.hashCode() + "|" + config.hotspotOffsets.hashCode();
+    }
+
+    private synchronized List<Map<String, Object>> renderRoleFrames(String role, int size) {
+        final String pk = previewKey();
+        if (!pk.equals(frameCacheKey)) { frameCache.clear(); frameCacheKey = pk; }
+        String cacheName = role + "@" + size;
+        List<Map<String, Object>> cached = frameCache.get(cacheName);
+        if (cached != null) return cached;
         List<Map<String, Object>> out = new ArrayList<>();
         String ov = config.overrides.get(role);
         CursorImage ci = null;
@@ -654,6 +678,7 @@ public final class CursorBridge {
             fm.put("hotX", Math.max(0, Math.min(w - 1, hx)));
             fm.put("hotY", Math.max(0, Math.min(h - 1, hy)));
         }
+        frameCache.put(cacheName, out);
         return out;
     }
 
@@ -666,7 +691,7 @@ public final class CursorBridge {
         return off != null ? off[1] : 0f;
     }
 
-    private byte[] renderRolePng(String role, int size) {
+    private synchronized byte[] renderRolePng(String role, int size) {
         Bitmap b = roleBitmap(role, size);
         if (b == null) return null;
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
