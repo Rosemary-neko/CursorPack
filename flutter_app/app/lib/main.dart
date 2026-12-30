@@ -180,8 +180,6 @@ class _HomePageState extends State<HomePage> {
   int _rev = 0;
   int _tab = 0;
   bool _busy = false;
-  bool _booted = false;
-  Timer? _bootTimer;
   bool _monet = true;
   int _accent = 0xFF6750A4;
   String _colorStyle = 'vivid';
@@ -194,14 +192,10 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _sub = CursorPackBridge.stateStream.listen((s) => _apply(s));
     _refresh();
-    _bootTimer = Timer(const Duration(milliseconds: 650), () {
-      if (mounted) setState(() => _booted = true);
-    });
   }
 
   @override
   void dispose() {
-    _bootTimer?.cancel();
     _sub?.cancel();
     super.dispose();
   }
@@ -536,72 +530,57 @@ class _HomePageState extends State<HomePage> {
   Widget _heroCard(BuildContext context) {
     final cs = context.colorScheme;
     final ok = _ready && _enabled;
-    final pending = !_booted;
-    final warning = !pending && (!_ready || !_enabled);
-    final base = pending ? cs.primary : (ok ? cs.primary : (warning ? cs.error : cs.primary));
-    final on = pending ? cs.onPrimary : (ok ? cs.onPrimary : cs.onError);
-    final title = pending ? '未启动' : (!_ready ? '未连接' : (!_enabled ? '已停用' : '工作中'));
-    final sub = pending
-        ? '正在连接 LSPosed 服务…'
-        : (_ready
-            ? '版本 3.0.4 · system_server ${_enabled ? '实时生效' : '已暂停'}'
-            : '请在 LSPosed 中启用模块并勾选「系统框架」');
-    final icon = pending
-        ? AppGlyphs.refresh
-        : (!_ready ? AppGlyphs.warning : (!_enabled ? AppGlyphs.power : AppGlyphs.checkCircle));
+    final base = ok ? cs.primary : cs.error;
+    final on = ok ? cs.onPrimary : cs.onError;
+    final title = !_ready ? '未连接' : (!_enabled ? '已停用' : '工作中');
+    final sub = _ready
+        ? '版本 3.0.2 · system_server ${_enabled ? '实时生效' : '已暂停'}'
+        : '请在 LSPosed 中启用模块并勾选「系统框架」';
     final heroGradient = LinearGradient(
       begin: Alignment.topLeft, end: Alignment.bottomRight,
       colors: [base, Color.lerp(base, cs.surface, 0.28)!],
     );
-    final card = SquircleCard(
-      radius: pending ? 26 : 32,
+    return SquircleCard(
+      radius: 32,
       color: base,
       gradient: heroGradient,
-      padding: EdgeInsets.all(pending ? 18 : 22),
+      padding: const EdgeInsets.all(22),
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned(
           right: -40, top: -40,
           child: IgnorePointer(
-            child: SizedBox(
-              width: pending ? 150 : 200, height: pending ? 150 : 200,
-              child: CustomPaint(
-                painter: _HeroOrnamentPainter(
-                  color: on.withValues(alpha: 0.12),
-                  pending: pending,
-                  warning: warning,
-                  enabled: _enabled,
+            child: Container(
+              width: 190, height: 190,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: on.withValues(alpha: 0.10), width: 22),
+              ),
+              child: Center(
+                child: Container(
+                  width: 110, height: 110,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: on.withValues(alpha: 0.10), width: 18),
+                  ),
                 ),
               ),
             ),
           ),
         ),
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: BoxDecoration(
-                color: on.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text('LSPosed', style: p.AppTextStyle.footnote.of(context).copyWith(color: on, fontWeight: FontWeight.w600)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: on.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(10),
             ),
-            const Spacer(),
-            GlyphIcon(icon, size: pending ? 22 : 26, color: on.withValues(alpha: 0.9)),
-          ]),
-          SizedBox(height: pending ? 12 : 22),
-          AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 320),
-            style: p.AppTextStyle.largeTitle.of(context).copyWith(
-              color: on,
-              fontSize: pending ? 26 : 40,
-              fontWeight: FontWeight.w700,
-            ),
-            child: Text(title),
+            child: Text('LSPosed', style: p.AppTextStyle.footnote.of(context).copyWith(color: on, fontWeight: FontWeight.w600)),
           ),
+          const SizedBox(height: 22),
+          Text(title, style: p.AppTextStyle.largeTitle.of(context).copyWith(color: on, fontSize: 40, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: p.AppTextStyle.footnote.of(context).copyWith(color: on.withValues(alpha: 0.86))),
-          if (_ready && _booted) ...[
+          Text(sub, style: p.AppTextStyle.footnote.of(context).copyWith(color: on.withValues(alpha: 0.86))),
+          if (_ready) ...[
             const SizedBox(height: 16),
             Row(children: [
               Expanded(child: _heroButton(context, '打开 LSPosed', solid: true, onPressed: () => _run(() async => CursorPackBridge.openLsposed()))),
@@ -611,12 +590,6 @@ class _HomePageState extends State<HomePage> {
           ],
         ]),
       ]),
-    );
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 420),
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.centerLeft,
-      child: card,
     );
   }
 
@@ -1044,41 +1017,6 @@ class _HomePageState extends State<HomePage> {
   Widget _divider(BuildContext context) {
     return Container(height: 1, margin: const EdgeInsets.only(left: 54), color: context.colorScheme.outlineVariant.withValues(alpha: 0.5));
   }
-}
-
-class _HeroOrnamentPainter extends CustomPainter {
-  _HeroOrnamentPainter({required this.color, required this.pending, required this.warning, required this.enabled});
-  final Color color;
-  final bool pending;
-  final bool warning;
-  final bool enabled;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width * 0.78, size.height * 0.18);
-    final paint = Paint()..style = PaintingStyle.stroke..strokeWidth = pending ? 8 : 12..color = color;
-    if (pending) {
-      // dashed loading ring
-      const dashes = 14;
-      for (var i = 0; i < dashes; i += 2) {
-        canvas.drawArc(Rect.fromCircle(center: c, radius: size.width * 0.30), i * 3.14159 * 2 / dashes, 3.14159 * 2 / dashes, false, paint);
-      }
-      canvas.drawCircle(c, size.width * 0.15, paint..strokeWidth = 6);
-    } else if (warning) {
-      // broken / warning arcs
-      canvas.drawArc(Rect.fromCircle(center: c, radius: size.width * 0.28), 0.4, 2.2, false, paint);
-      canvas.drawArc(Rect.fromCircle(center: c, radius: size.width * 0.28), 3.7, 1.6, false, paint);
-      canvas.drawCircle(c, size.width * 0.13, paint..strokeWidth = 6);
-    } else {
-      canvas.drawCircle(c, size.width * 0.30, paint);
-      canvas.drawCircle(c, size.width * 0.20, paint..strokeWidth = 8);
-      canvas.drawCircle(c, size.width * 0.08, paint..style = PaintingStyle.fill..color = color);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_HeroOrnamentPainter old) =>
-      old.color != color || old.pending != pending || old.warning != warning || old.enabled != enabled;
 }
 
 class _RoleThumb extends StatelessWidget {
