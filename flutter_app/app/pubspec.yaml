@@ -1,7 +1,7 @@
 name: cursorpack
 description: "CursorPack Flutter UI"
 publish_to: 'none'
-version: 3.0.1+32
+version: 3.0.2+33
 
 environment:
   sdk: ^3.14.3
@@ -19,3 +19,12 @@ dev_dependencies:
 
 flutter:
   uses-material-design: false
+  fonts:
+    - family: TsukushiARdGothic
+      fonts:
+        - asset: assets/fonts/TsukushiARdGothic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/TsukushiARdGothic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/TsukushiARdGothic-Bold.ttf
+          weight: 700

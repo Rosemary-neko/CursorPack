@@ -12,6 +12,7 @@ import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Build;
 import android.view.PointerIcon;
 import android.util.Base64;
 import android.content.SharedPreferences;
@@ -125,12 +126,24 @@ public final class CursorBridge {
         } catch (Throwable ignored) {}
     }
 
+    private android.content.BroadcastReceiver themeReceiver;
+
     public void register() {
         channel.setMethodCallHandler(this::onCall);
+        try {
+            themeReceiver = new android.content.BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) { emitState(); }
+            };
+            android.content.IntentFilter f = new android.content.IntentFilter();
+            f.addAction(Intent.ACTION_CONFIGURATION_CHANGED);
+            f.addAction(Intent.ACTION_WALLPAPER_CHANGED);
+            ctx.registerReceiver(themeReceiver, f);
+        } catch (Throwable ignored) {}
     }
 
     public void dispose() {
         channel.setMethodCallHandler(null);
+        try { if (themeReceiver != null) ctx.unregisterReceiver(themeReceiver); } catch (Throwable ignored) {}
     }
 
     public void attachActivity(Activity a) { this.activity = a; }
@@ -246,8 +259,22 @@ public final class CursorBridge {
         m.put("ready", store.isReady());
         int sysLight = 0xFF6750A4, sysDark = 0xFF8E7CC3;
         try {
+            // Android 12+ dynamic color: system_accent1_500 is the user's wallpaper-derived
+            // accent; fall back to the wallpaper's dominant colors if the theme has none.
             sysLight = ctx.getColor(android.R.color.system_accent1_500);
             sysDark = ctx.getColor(android.R.color.system_accent1_200);
+        } catch (Throwable ignored) {}
+        try {
+            if (Build.VERSION.SDK_INT >= 31 && sysLight == 0xFF6750A4) {
+                android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(ctx);
+                android.app.WallpaperColors wc = wm.getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM);
+                if (wc != null) {
+                    int primary = wc.getPrimaryColor() != null ? wc.getPrimaryColor().toArgb() : 0;
+                    int secondary = wc.getSecondaryColor() != null ? wc.getSecondaryColor().toArgb() : 0;
+                    if (primary != 0) sysLight = primary;
+                    if (secondary != 0) sysDark = secondary;
+                }
+            }
         } catch (Throwable ignored) {}
         m.put("systemLightSeed", sysLight);
         m.put("systemDarkSeed", sysDark);
@@ -539,8 +566,26 @@ public final class CursorBridge {
                 try {
                     byte[] b = rawFiles.get(role);
                     if (b == null && store.isReady()) b = store.downloadRemoteFile(ov);
-                    if (b != null) { ci = AniCurParser.parse(b); rawFiles.put(role, b); previewImages.put(role, ci); }
+                    if (b != null) {
+                        ci = AniCurParser.parse(b);
+                        rawFiles.put(role, b);
+                        previewImages.put(role, ci);
+                    }
                 } catch (Throwable t) { ci = null; }
+            }
+            if (ci == null && store.isReady()) {
+                try {
+                    for (RemoteStore.ThemeEntry te : store.loadImportedThemes()) {
+                        String fn = te.roleFiles.get(role);
+                        if (fn == null || fn.isEmpty()) continue;
+                        byte[] b = store.downloadRemoteFile(fn);
+                        if (b == null) continue;
+                        ci = AniCurParser.parse(b);
+                        rawFiles.put(role, b);
+                        previewImages.put(role, ci);
+                        break;
+                    }
+                } catch (Throwable ignored) {}
             }
         }
         float hxRatio = 0.15f, hyRatio = 0.1f;

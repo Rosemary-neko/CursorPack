@@ -428,97 +428,240 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  List<String> get _previewKeys {
+    final keys = _roles.map((r) => r['key'] as String? ?? '').where((k) => k.isNotEmpty).toList();
+    return keys.isNotEmpty ? keys : const ['arrow', 'hand', 'text', 'wait', 'crosshair'];
+  }
+
   // ---------- 状态 ----------
   Widget _buildDashboard(BuildContext context, double bottomPad) {
-    final cs = context.colorScheme;
+    final wide = MediaQuery.sizeOf(context).width >= 840;
+    if (wide) return _dashboardLandscape(context, bottomPad);
+    return _dashboardPortrait(context, bottomPad);
+  }
+
+  Widget _dashboardPortrait(BuildContext context, double bottomPad) {
     return CustomScrollView(slivers: [
-      SliverToBoxAdapter(child: _pageHeader(context, 'CursorPack', '鼠标指针主题')),
+      SliverToBoxAdapter(child: _homeHeader(context)),
       SliverPadding(
-        padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad + 24),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPad + 24),
         sliver: SliverList.list(children: [
-          _statusCard(context),
-          const SizedBox(height: 12),
-          _sectionLabel(context, '快捷操作'),
-          const SizedBox(height: 8),
-          _card(context, padding: EdgeInsets.zero,
-            child: Column(children: [
-              _row(
-                context,
-                icon: AppGlyphs.toggleOn,
-                title: '启用指针主题替换',
-                subtitle: _enabled ? '已开启' : '已关闭',
-                trailing: p.Switch(value: _enabled, onChanged: (v) {
-                  setState(() => _enabled = v);
-                  _save();
-                }),
-              ),
-              _divider(context),
-              _row(
-                context,
-                icon: AppGlyphs.palette,
-                title: '当前主题',
-                subtitle: _themeName.isEmpty ? _themeRef : _themeName,
-                onTap: _pickTheme,
-                trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant),
-              ),
-              _divider(context),
-              _row(
-                context,
-                icon: AppGlyphs.sliders,
-                title: '主题设置',
-                subtitle: '比例 ${_scale.toStringAsFixed(2)}× · 速度 ${_speed.toStringAsFixed(2)}×',
-                onTap: () => setState(() => _tab = 1),
-                trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant),
-              ),
-            ]),
-          ),
-          const SizedBox(height: 12),
-          _sectionLabel(context, '预览'),
-          const SizedBox(height: 8),
-          const _PreviewCard(),
+          _heroCard(context),
+          const SizedBox(height: 14),
+          _statTiles(context),
+          const SizedBox(height: 14),
+          _infoCard(context),
+          const SizedBox(height: 14),
+          _PreviewCard(keys: _previewKeys),
+          const SizedBox(height: 14),
+          _quickActionsCard(context),
         ]),
       ),
     ]);
   }
 
-  Widget _statusCard(BuildContext context) {
+  Widget _dashboardLandscape(BuildContext context, double bottomPad) {
+    return CustomScrollView(slivers: [
+      SliverToBoxAdapter(child: _homeHeader(context)),
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, bottomPad + 24),
+        sliver: SliverToBoxAdapter(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Column(children: [
+                _heroCard(context),
+                const SizedBox(height: 14),
+                _statTiles(context),
+                const SizedBox(height: 14),
+                _infoCard(context),
+              ]),
+            ),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Column(children: [
+                _PreviewCard(keys: _previewKeys),
+                const SizedBox(height: 14),
+                _quickActionsCard(context),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _homeHeader(BuildContext context) {
     final cs = context.colorScheme;
-    final ok = _ready;
-    final color = ok ? cs.success : cs.error;
-    final title = ok ? 'LSPosed 服务已连接' : 'LSPosed 服务未连接';
-    final sub = ok
-        ? '模块已与 system_server 通信，修改会实时生效'
-        : '请在 LSPosed 中启用模块并勾选「系统框架」，然后重新打开本页面';
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('CursorPack', style: p.AppTextStyle.largeTitle.of(context).copyWith(fontWeight: FontWeight.w700))),
+            p.IconButton(
+              onPressed: _busy ? null : _refresh,
+              tooltip: '刷新',
+              icon: GlyphIcon(AppGlyphs.refresh, color: cs.onSurfaceVariant),
+            ),
+            p.IconButton(
+              onPressed: _busy ? null : () => _run(() async => CursorPackBridge.rootAction('reboot')),
+              tooltip: '重启手机',
+              icon: GlyphIcon(AppGlyphs.power, color: cs.onSurfaceVariant),
+            ),
+          ]),
+          Text('鼠标指针主题', style: p.AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _heroCard(BuildContext context) {
+    final cs = context.colorScheme;
+    final ok = _ready && _enabled;
+    final base = ok ? cs.primary : cs.error;
+    final on = ok ? cs.onPrimary : cs.onError;
+    final title = !_ready ? '未连接' : (!_enabled ? '已停用' : '工作中');
+    final sub = _ready
+        ? '版本 3.0.2 · system_server ${_enabled ? '实时生效' : '已暂停'}'
+        : '请在 LSPosed 中启用模块并勾选「系统框架」';
+    final heroGradient = LinearGradient(
+      begin: Alignment.topLeft, end: Alignment.bottomRight,
+      colors: [base, Color.lerp(base, cs.surface, 0.28)!],
+    );
+    return SquircleCard(
+      radius: 32,
+      color: base,
+      gradient: heroGradient,
+      padding: const EdgeInsets.all(22),
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned(
+          right: -40, top: -40,
+          child: IgnorePointer(
+            child: Container(
+              width: 190, height: 190,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: on.withValues(alpha: 0.10), width: 22),
+              ),
+              child: Center(
+                child: Container(
+                  width: 110, height: 110,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: on.withValues(alpha: 0.10), width: 18),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: on.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text('LSPosed', style: p.AppTextStyle.footnote.of(context).copyWith(color: on, fontWeight: FontWeight.w600)),
+          ),
+          const SizedBox(height: 22),
+          Text(title, style: p.AppTextStyle.largeTitle.of(context).copyWith(color: on, fontSize: 40, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(sub, style: p.AppTextStyle.footnote.of(context).copyWith(color: on.withValues(alpha: 0.86))),
+          if (_ready) ...[
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(child: _heroButton(context, '打开 LSPosed', solid: true, onPressed: () => _run(() async => CursorPackBridge.openLsposed()))),
+              const SizedBox(width: 10),
+              Expanded(child: _heroButton(context, '请求系统框架', solid: false, onPressed: () => _run(() async => CursorPackBridge.requestScope()))),
+            ]),
+          ],
+        ]),
+      ]),
+    );
+  }
+
+  Widget _heroButton(BuildContext context, String label, {required bool solid, required VoidCallback onPressed}) {
+    final cs = context.colorScheme;
+    final on = cs.onPrimary;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _busy ? null : onPressed,
+      child: Container(
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: solid ? on : on.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(22),
+          border: solid ? null : Border.all(color: on.withValues(alpha: 0.35)),
+        ),
+        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: p.AppTextStyle.subheadline.of(context).copyWith(
+              color: solid ? cs.primary : on, fontWeight: FontWeight.w600)),
+      ),
+    );
+  }
+
+  Widget _statTiles(BuildContext context) {
+    final cs = context.colorScheme;
+    final rolesCount = _roles.isNotEmpty ? _roles.length : 5;
+    final themeCount = _builtins.length + _imported.length;
+    Widget tile(String num, String label) => Expanded(
+      child: SquircleCard(
+        radius: 24,
+        color: p.SurfaceLevel.card.colorOf(cs),
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(num, style: p.AppTextStyle.display.of(context).copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 2),
+          Text(label, style: p.AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant)),
+        ]),
+      ),
+    );
+    return Row(children: [tile('$rolesCount', '指针角色'), const SizedBox(width: 12), tile('$themeCount', '主题')]);
+  }
+
+  Widget _infoCard(BuildContext context) {
+    final cs = context.colorScheme;
+    final rows = <(String, String)>[
+      ('当前主题', _themeName.isEmpty ? _themeRef : _themeName),
+      ('大小倍率', '${_scale.toStringAsFixed(2)}×'),
+      ('动画速度', '${_speed.toStringAsFixed(2)}×'),
+      ('服务状态', _ready ? '已连接 · 实时生效' : '未连接'),
+    ];
     return SquircleCard(
       radius: 24,
       color: p.SurfaceLevel.card.colorOf(cs),
-      padding: const EdgeInsets.all(20),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(
-            width: 44, height: 44,
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.16), shape: BoxShape.circle),
-            child: GlyphIcon(ok ? AppGlyphs.checkCircle : AppGlyphs.warning, size: 24, color: color),
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 6),
+      child: Column(children: [
+        for (var i = 0; i < rows.length; i++) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            child: Row(children: [
+              Text(rows[i].$1, style: p.AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant)),
+              const Spacer(),
+              Flexible(child: Text(rows[i].$2, textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: p.AppTextStyle.footnote.of(context))),
+            ]),
           ),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: p.AppTextStyle.headline.of(context)),
-            const SizedBox(height: 2),
-            Text(sub, style: p.AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant)),
-          ])),
-        ]),
-        const SizedBox(height: 16),
-        Row(children: [
-          Expanded(child: p.FilledButton(
-            onPressed: _busy ? null : () => _run(() async => CursorPackBridge.openLsposed()),
-            child: const Text('打开 LSPosed'),
-          )),
-          const SizedBox(width: 10),
-          Expanded(child: p.TextButton(
-            onPressed: _busy ? null : () => _run(() async => CursorPackBridge.requestScope()),
-            child: const Text('请求勾选系统框架'),
-          )),
-        ]),
+          if (i < rows.length - 1) Container(height: 1, color: cs.outlineVariant.withValues(alpha: 0.45)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _quickActionsCard(BuildContext context) {
+    final cs = context.colorScheme;
+    return _card(context, padding: EdgeInsets.zero,
+      child: Column(children: [
+        _row(context, icon: AppGlyphs.toggleOn, title: '启用指针主题替换', subtitle: _enabled ? '已开启' : '已关闭',
+            trailing: p.Switch(value: _enabled, onChanged: (v) { setState(() => _enabled = v); _save(); })),
+        _divider(context),
+        _row(context, icon: AppGlyphs.palette, title: '当前主题', subtitle: _themeName.isEmpty ? _themeRef : _themeName,
+            onTap: _pickTheme, trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
+        _divider(context),
+        _row(context, icon: AppGlyphs.sliders, title: '主题设置', subtitle: '比例 ${_scale.toStringAsFixed(2)}× · 速度 ${_speed.toStringAsFixed(2)}×',
+            onTap: () => setState(() => _tab = 1), trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
       ]),
     );
   }
@@ -893,18 +1036,25 @@ class _RoleThumb extends StatelessWidget {
 }
 
 class _PreviewCard extends StatefulWidget {
-  const _PreviewCard();
+  const _PreviewCard({this.keys = const ['arrow', 'hand', 'text', 'wait', 'crosshair']});
+  final List<String> keys;
   @override
   State<_PreviewCard> createState() => _PreviewCardState();
 }
 
 class _PreviewCardState extends State<_PreviewCard> {
-  static const _keys = ['arrow', 'hand', 'text', 'wait', 'crosshair'];
+  List<String> get _keys => widget.keys;
   final Map<String, List<Map<String, dynamic>>> _frames = {};
   int _tick = 0;
   Timer? _timer;
   bool _loading = true;
   bool _started = false;
+
+  @override
+  void didUpdateWidget(covariant _PreviewCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.keys.join('|') != widget.keys.join('|')) _load();
+  }
 
   @override
   void didChangeDependencies() {
@@ -961,19 +1111,22 @@ class _PreviewCardState extends State<_PreviewCard> {
         SquircleCard(
           radius: 20,
           color: cs.surfaceContainerHighest,
-          child: SizedBox(
-            height: MediaQuery.orientationOf(context) == Orientation.landscape ? 118 : 150,
-            width: double.infinity,
-            child: _loading
-                ? Center(child: Text('加载中…', style: p.AppTextStyle.footnote.of(context)))
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(children: [
-                      for (final k in _keys) _previewCell(context, k),
+          child: LayoutBuilder(builder: (ctx, cons) {
+            final avail = cons.maxWidth;
+            const cellW = 76.0;
+            final visible = (avail / cellW).floor().clamp(1, _keys.length);
+            final shown = _keys.take(visible).toList();
+            final cellH = MediaQuery.orientationOf(context) == Orientation.landscape ? 104.0 : 132.0;
+            return SizedBox(
+              height: cellH + 34,
+              width: double.infinity,
+              child: _loading
+                  ? Center(child: Text('加载中…', style: p.AppTextStyle.footnote.of(context)))
+                  : Row(children: [
+                      for (final k in shown) _previewCell(context, k, cellW, cellH),
                     ]),
-                  ),
-          ),
+            );
+          }),
         ),
         const SizedBox(height: 8),
         Text('指针按实际像素 1:1 绘制；圆点标记热点（点击点）。',
@@ -982,20 +1135,16 @@ class _PreviewCardState extends State<_PreviewCard> {
     );
   }
 
-  Widget _previewCell(BuildContext context, String key) {
+  Widget _previewCell(BuildContext context, String key, double cellW, double cellH) {
     final cs = context.colorScheme;
     final frames = _frames[key];
-    if (frames == null || frames.isEmpty) return const SizedBox(width: 72);
+    if (frames == null || frames.isEmpty) return SizedBox(width: cellW, height: cellH);
     final f = frames[_tick % frames.length];
     final frame = f['frame'] as Uint8List?;
     final hotX = (f['hotX'] as num?)?.toDouble() ?? 0;
     final hotY = (f['hotY'] as num?)?.toDouble() ?? 0;
     final w = (f['w'] as num?)?.toDouble() ?? 32;
     final h = (f['h'] as num?)?.toDouble() ?? 32;
-    // Each cursor is centred inside a fixed 72x120 cell; the image is drawn
-    // at its physical pixel size (1:1 logical px per bitmap px), and the red
-    // cross sits at the hotspot without clipping outside the cell.
-    const cellW = 72.0, cellH = 120.0;
     final left = (cellW - w) / 2;
     final top = (cellH - h) / 2;
     return SizedBox(
@@ -1019,8 +1168,22 @@ class _PreviewCardState extends State<_PreviewCard> {
               ),
             ),
           ),
+          Positioned(
+            left: 0, right: 0, bottom: 2,
+            child: Text(_labelOf(key), textAlign: TextAlign.center,
+                style: p.AppTextStyle.caption2.of(context).copyWith(color: cs.onSurfaceVariant)),
+          ),
         ]),
       ),
     );
   }
+
+  static String _labelOf(String key) => switch (key) {
+        'arrow' => '箭头',
+        'hand' => '手型',
+        'text' => '文本',
+        'wait' => '等待',
+        'crosshair' => '十字',
+        _ => key,
+      };
 }

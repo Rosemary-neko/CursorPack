@@ -53,4 +53,21 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('landscape tablet dashboard renders without overflow', (tester) async {
+    tester.view.physicalSize = const Size(2560, 1600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(p.PrismApp(
+      theme: buildTheme(brightness: Brightness.light),
+      localizationsDelegates: uiLocalizationsDelegates,
+      builder: (context, child) => p.ViewScope(size: MediaQuery.sizeOf(context), isMobile: false, child: child!),
+      home: const HomePage(),
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.takeException(), isNull);
+    expect(find.text('CursorPack'), findsOneWidget);
+  });
 }
+
+// Landscape tablet layout must not overflow either.

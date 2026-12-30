@@ -95,6 +95,7 @@ class SquircleCard extends StatelessWidget {
     super.key,
     required this.radius,
     required this.color,
+    this.gradient,
     this.child,
     this.padding = EdgeInsets.zero,
     this.clipBehavior = Clip.antiAlias,
@@ -102,6 +103,7 @@ class SquircleCard extends StatelessWidget {
   });
   final double radius;
   final Color color;
+  final Gradient? gradient;
   final Widget? child;
   final EdgeInsetsGeometry padding;
   final Clip clipBehavior;
@@ -113,7 +115,7 @@ class SquircleCard extends StatelessWidget {
       clipper: _SquircleClipper(radius),
       clipBehavior: clipBehavior,
       child: CustomPaint(
-        painter: _SquirclePainter(radius, color),
+        painter: _SquirclePainter(radius, color, gradient),
         child: Padding(padding: padding, child: child),
       ),
     );
@@ -134,11 +136,20 @@ class _SquircleClipper extends CustomClipper<Path> {
 class _SquirclePainter extends CustomPainter {
   final double radius;
   final Color color;
-  _SquirclePainter(this.radius, this.color);
+  final Gradient? gradient;
+  _SquirclePainter(this.radius, this.color, [this.gradient]);
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawPath(buildSquirclePath(Offset.zero & size, radius), Paint()..color = color);
+    final path = buildSquirclePath(Offset.zero & size, radius);
+    final paint = Paint();
+    if (gradient != null) {
+      paint.shader = gradient!.createShader(Offset.zero & size);
+    } else {
+      paint.color = color;
+    }
+    canvas.drawPath(path, paint);
   }
   @override
-  bool shouldRepaint(_SquirclePainter oldDelegate) => oldDelegate.radius != radius || oldDelegate.color != color;
+  bool shouldRepaint(_SquirclePainter oldDelegate) =>
+      oldDelegate.radius != radius || oldDelegate.color != color || oldDelegate.gradient != gradient;
 }

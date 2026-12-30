@@ -17,5 +17,9 @@ ThemeData buildTheme({
     brightness: brightness,
     style: style,
   ).toPureBlack(pureBlack && brightness == Brightness.dark);
-  return ThemeData(colorScheme: scheme);
+  return ThemeData(
+    colorScheme: scheme,
+    fontFamily: 'TsukushiARdGothic',
+    fontFamilyFallback: const ['Noto Sans CJK SC', 'Roboto'],
+  );
 }
