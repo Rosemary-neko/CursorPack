@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart' as p;
@@ -165,7 +166,7 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _ready = false;
   bool _enabled = true;
   bool _arrowAnimFallback = true;
@@ -190,14 +191,27 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _sub = CursorPackBridge.stateStream.listen((s) => _apply(s));
     _refresh();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
+    _previewTick.dispose();
     super.dispose();
+  }
+
+  final ValueNotifier<int> _previewTick = ValueNotifier<int>(0);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refresh();
+      _previewTick.value++;
+    }
   }
 
   Future<void> _refresh() async {
@@ -432,7 +446,10 @@ class _HomePageState extends State<HomePage> {
               p.NavigationDockDestination(glyph: AppGlyphs.settings, label: '设置'),
             ],
             selectedIndex: _tab,
-            onSelected: (i) => setState(() => _tab = i),
+            onSelected: (i) {
+              setState(() => _tab = i);
+              if (i == 0) { _refresh(); _previewTick.value++; }
+            },
           )),
         ),
       ]),
@@ -463,7 +480,7 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 14),
           _infoCard(context),
           const SizedBox(height: 14),
-          _PreviewCard(keys: _previewKeys),
+          _PreviewCard(keys: _previewKeys, refreshToken: _previewTick),
           const SizedBox(height: 14),
           _quickActionsCard(context),
         ]),
@@ -490,7 +507,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(width: 18),
             Expanded(
               child: Column(children: [
-                _PreviewCard(keys: _previewKeys),
+                _PreviewCard(keys: _previewKeys, refreshToken: _previewTick),
                 const SizedBox(height: 14),
                 _quickActionsCard(context),
               ]),
@@ -665,10 +682,10 @@ class _HomePageState extends State<HomePage> {
     final cs = context.colorScheme;
     return _card(context, padding: EdgeInsets.zero,
       child: Column(children: [
-        _row(context, icon: AppGlyphs.dashboard, title: '启用指针主题替换', subtitle: _enabled ? '已开启' : '已关闭',
+        _row(context, icon: AppGlyphs.scopePiece, title: '启用指针主题替换', subtitle: _enabled ? '已开启' : '已关闭',
             trailing: p.Switch(value: _enabled, onChanged: (v) { setState(() => _enabled = v); _save(); })),
         _divider(context),
-        _row(context, icon: AppGlyphs.sun, title: '当前主题', subtitle: _themeName.isEmpty ? _themeRef : _themeName,
+        _row(context, icon: AppGlyphs.themePack, title: '当前主题', subtitle: _themeName.isEmpty ? _themeRef : _themeName,
             onTap: _pickTheme, trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
         _divider(context),
         _row(context, icon: AppGlyphs.sliders, title: '主题设置', subtitle: '比例 ${_scale.toStringAsFixed(2)}× · 速度 ${_speed.toStringAsFixed(2)}×',
@@ -687,13 +704,13 @@ class _HomePageState extends State<HomePage> {
         sliver: SliverList.list(children: [
           _card(context, padding: EdgeInsets.zero,
             child: Column(children: [
-              _row(context, icon: AppGlyphs.dashboard, title: '启用指针主题替换', subtitle: _enabled ? '已开启' : '已关闭',
+              _row(context, icon: AppGlyphs.scopePiece, title: '启用指针主题替换', subtitle: _enabled ? '已开启' : '已关闭',
                   trailing: p.Switch(value: _enabled, onChanged: (v) { setState(() => _enabled = v); _save(); })),
               _divider(context),
-              _row(context, icon: AppGlyphs.proxies, title: '箭头动画兜底', subtitle: '原生不播默认箭头动画，用软件切帧',
+              _row(context, icon: AppGlyphs.playCircle, title: '箭头动画兜底', subtitle: '原生不播默认箭头动画，用软件切帧',
                   trailing: p.Switch(value: _arrowAnimFallback, onChanged: (v) { setState(() => _arrowAnimFallback = v); _save(); })),
               _divider(context),
-              _row(context, icon: AppGlyphs.proxies, title: '触控圆点 / 悬停点', subtitle: '同时替换触控相关光标（默认关）',
+              _row(context, icon: AppGlyphs.touchPoint, title: '触控圆点 / 悬停点', subtitle: '同时替换触控相关光标（默认关）',
                   trailing: p.Switch(value: _touchIconsEnabled, onChanged: (v) { setState(() => _touchIconsEnabled = v); _save(); })),
             ]),
           ),
@@ -715,18 +732,18 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 8),
           _card(context, padding: EdgeInsets.zero,
             child: Column(children: [
-              _row(context, icon: AppGlyphs.proxies, title: '导入主题包', subtitle: '支持 Windows 主题包与 CursorPack 原生包 (.zip)',
+              _row(context, icon: AppGlyphs.packagePlus, title: '导入主题包', subtitle: '支持 Windows 主题包与 CursorPack 原生包 (.zip)',
                   onTap: _busy ? null : () => _run(() async {
                     await CursorPackBridge.pickZip();
                     await _refresh();
                   }),
                   trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
               _divider(context),
-              _row(context, icon: AppGlyphs.settings, title: '导出当前搭配', subtitle: '导出为 Windows 主题包 (.zip)',
+              _row(context, icon: AppGlyphs.shareBox, title: '导出当前搭配', subtitle: '导出为 Windows 主题包 (.zip)',
                   onTap: _busy ? null : () => _run(CursorPackBridge.exportZip),
                   trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
               _divider(context),
-              _row(context, icon: AppGlyphs.settings, title: '导出原生主题包', subtitle: '导出为 CursorPack 原生格式 (.zip)',
+              _row(context, icon: AppGlyphs.export, title: '导出原生主题包', subtitle: '导出为 CursorPack 原生格式 (.zip)',
                   onTap: _busy ? null : () => _run(CursorPackBridge.exportNativeZip),
                   trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
             ]),
@@ -812,12 +829,12 @@ class _HomePageState extends State<HomePage> {
             await _refresh();
           }),
           tooltip: '换图标',
-          icon: GlyphIcon(AppGlyphs.upload, fill: 1, color: cs.onSurfaceVariant),
+          icon: GlyphIcon(AppGlyphs.packagePlus, fill: 1, color: cs.onSurfaceVariant),
         ),
         p.IconButton(
           onPressed: _busy ? null : () => _showHotspot(role),
           tooltip: '热点',
-          icon: GlyphIcon(AppGlyphs.target, fill: 1, color: hasHotspot ? cs.primary : cs.onSurfaceVariant),
+          icon: GlyphIcon(AppGlyphs.touchPoint, fill: 1, color: hasHotspot ? cs.primary : cs.onSurfaceVariant),
         ),
         p.IconButton(
           onPressed: _busy ? null : () async {
@@ -847,21 +864,21 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 8),
           _card(context, padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
             child: Column(children: [
-              _row(context, icon: AppGlyphs.sun, title: '莫奈取色',
+              _row(context, icon: AppGlyphs.themePack, title: '莫奈取色',
                   subtitle: _monet ? '跟随系统动态色' : '使用下方强调色',
                   trailing: p.Switch(value: _monet, onChanged: (v) {
                     setState(() => _monet = v);
                     _saveAppearance();
                   })),
               _divider(context),
-              _row(context, icon: AppGlyphs.sun, title: '跟随系统深浅色',
+              _row(context, icon: AppGlyphs.display, title: '跟随系统深浅色',
                   subtitle: '当前：${_themeMode == 'system' ? '跟随系统' : _themeMode == 'light' ? '浅色' : '深色'}',
                   trailing: p.Switch(value: _themeMode == 'system', onChanged: (v) {
                     setState(() => _themeMode = v ? 'system' : (MediaQuery.platformBrightnessOf(context) == Brightness.dark ? 'light' : 'dark'));
                     _saveAppearance();
                   })),
               _divider(context),
-              _row(context, icon: AppGlyphs.dashboard, title: '纯黑深色',
+              _row(context, icon: AppGlyphs.eyeOff, title: '纯黑深色',
                   subtitle: '仅深色模式生效',
                   trailing: p.Switch(value: _pureBlack, onChanged: (v) {
                     setState(() => _pureBlack = v);
@@ -903,11 +920,11 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 8),
           _card(context, padding: EdgeInsets.zero,
             child: Column(children: [
-              _row(context, icon: AppGlyphs.settings, title: '打开 LSPosed', subtitle: '在 LSPosed 管理器中查看模块设置',
+              _row(context, icon: AppGlyphs.scopePiece, title: '打开 LSPosed', subtitle: '在 LSPosed 管理器中查看模块设置',
                   onTap: _busy ? null : () => _run(() async => CursorPackBridge.openLsposed()),
                   trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
               _divider(context),
-              _row(context, icon: AppGlyphs.proxies, title: '请求勾选系统框架', subtitle: '向 LSPosed 请求将「系统框架」加入作用域',
+              _row(context, icon: AppGlyphs.shieldCheck, title: '请求勾选系统框架', subtitle: '向 LSPosed 请求将「系统框架」加入作用域',
                   onTap: _busy ? null : () => _run(() async => CursorPackBridge.requestScope()),
                   trailing: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: cs.onSurfaceVariant)),
             ]),
@@ -917,14 +934,14 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 8),
           _card(context, padding: EdgeInsets.zero,
             child: Column(children: [
-              _row(context, icon: AppGlyphs.settings, title: '检测 Root', subtitle: '执行 su -c id',
+              _row(context, icon: AppGlyphs.shieldCheck, title: '检测 Root', subtitle: '执行 su -c id',
                   onTap: _busy ? null : () => _rootAction('id', '检测 Root')),
               _divider(context),
               _row(context, icon: AppGlyphs.refresh, title: '重启系统界面', subtitle: '杀死 com.android.systemui，系统界面会自动重启',
                   onTap: _busy ? null : () => _rootAction('systemui', '重启系统界面',
                       '将用 Root 杀死 com.android.systemui 进程，系统界面会自动重启。\n注意：鼠标指针由 system_server 绘制，重启系统界面不会改变指针，只用于界面刷新。')),
               _divider(context),
-              _row(context, icon: AppGlyphs.refresh, title: '软重启 system_server', subtitle: '杀死 system_server，黑屏几秒到十几秒后自动恢复',
+              _row(context, icon: AppGlyphs.sync, title: '软重启 system_server', subtitle: '杀死 system_server，黑屏几秒到十几秒后自动恢复',
                   onTap: _busy ? null : () => _rootAction('system_server', '软重启 system_server',
                       '将用 Root 杀死 system_server 进程，系统会自动软重启（黑屏几秒到十几秒）。\nLSPosed 会重新注入模块，鼠标指针主题随之生效。需要 Root 权限。')),
               _divider(context),
@@ -1046,8 +1063,9 @@ class _RoleThumb extends StatelessWidget {
 }
 
 class _PreviewCard extends StatefulWidget {
-  const _PreviewCard({this.keys = const ['arrow', 'hand', 'text', 'wait', 'crosshair']});
+  const _PreviewCard({this.keys = const ['arrow', 'hand', 'text', 'wait', 'crosshair'], this.refreshToken});
   final List<String> keys;
+  final ValueListenable<int>? refreshToken;
   @override
   State<_PreviewCard> createState() => _PreviewCardState();
 }
@@ -1062,8 +1080,20 @@ class _PreviewCardState extends State<_PreviewCard> {
   final ValueNotifier<int> _tickNotifier = ValueNotifier<int>(0);
 
   @override
+  void initState() {
+    super.initState();
+    widget.refreshToken?.addListener(_onRefreshToken);
+  }
+
+  void _onRefreshToken() => _load(showLoading: true);
+
+  @override
   void didUpdateWidget(covariant _PreviewCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshToken != widget.refreshToken) {
+      oldWidget.refreshToken?.removeListener(_onRefreshToken);
+      widget.refreshToken?.addListener(_onRefreshToken);
+    }
     if (oldWidget.keys.join('|') != widget.keys.join('|')) _load();
   }
 
@@ -1084,6 +1114,7 @@ class _PreviewCardState extends State<_PreviewCard> {
 
   @override
   void dispose() {
+    widget.refreshToken?.removeListener(_onRefreshToken);
     _timer?.cancel();
     _tickNotifier.dispose();
     super.dispose();
@@ -1157,7 +1188,7 @@ class _PreviewCardState extends State<_PreviewCard> {
               width: double.infinity,
               height: cellH + 26,
               child: _loading || _frames.isEmpty
-                  ? const SizedBox.shrink()
+                  ? Center(child: Text('正在加载预览…', style: p.AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant)))
                   : ValueListenableBuilder<int>(
                       valueListenable: _tickNotifier,
                       builder: (ctx, tick, _) => Row(
