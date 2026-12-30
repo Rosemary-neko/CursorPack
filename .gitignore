@@ -1,0 +1,20 @@
+# Build outputs
+build/
+build-v2/
+flutter_app/app/build/
+flutter_app/app/.dart_tool/
+flutter_app/app/android/.gradle/
+flutter_app/app/android/app/src/main/java/io/flutter/
+flutter_app/app/.idea/
+*.iml
+*.apk
+*.ap_
+*.dex
+*.class
+
+# Local SDK / IDE state
+flutter_app/app/android/local.properties
+**/key.properties
+
+# Signing material
+build/cursor.keystore
