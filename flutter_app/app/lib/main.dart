@@ -551,7 +551,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final on = ok ? cs.onPrimary : cs.onError;
     final title = !_ready ? '未连接' : (!_enabled ? '已停用' : '工作中');
     final sub = _ready
-        ? '版本 3.0.2 · system_server ${_enabled ? '实时生效' : '已暂停'}'
+        ? '版本 3.0.9 · system_server ${_enabled ? '实时生效' : '已暂停'}'
         : '请在 LSPosed 中启用模块并勾选「系统框架」';
     final heroGradient = LinearGradient(
       begin: Alignment.topLeft, end: Alignment.bottomRight,
