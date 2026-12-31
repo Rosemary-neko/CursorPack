@@ -62,5 +62,10 @@ flutter {
 }
 
 dependencies {
-    implementation(files("libs/api.jar", "libs/service.jar", "libs/interface.jar", "libs/ann.jar"))
+    // api.jar is provided by LSPosed at runtime (like the v2.22 build script,
+    // where it was only a d8 classpath entry). Packaging it into the module
+    // duplicates XposedModule/XposedInterface and prevents the module from
+    // loading in system_server.
+    compileOnly(files("libs/api.jar"))
+    implementation(files("libs/service.jar", "libs/interface.jar", "libs/ann.jar"))
 }
