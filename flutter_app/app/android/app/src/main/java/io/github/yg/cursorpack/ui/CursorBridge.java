@@ -54,6 +54,8 @@ public final class CursorBridge {
     private final Map<String, byte[]> rawFiles = new HashMap<>();
     private final Map<String, List<Map<String, Object>>> frameCache = new HashMap<>();
     private String frameCacheKey = "";
+    private int cachedSysLight = 0xFF6750A4, cachedSysDark = 0xFF8E7CC3;
+    private volatile boolean seedCached = false;
     private boolean settingMonet = true;
     private int settingAccent = 0xFF6750A4;
     private String settingColorStyle = "vivid";
@@ -134,7 +136,7 @@ public final class CursorBridge {
         channel.setMethodCallHandler(this::onCall);
         try {
             themeReceiver = new android.content.BroadcastReceiver() {
-                @Override public void onReceive(Context c, Intent i) { emitState(); }
+                @Override public void onReceive(Context c, Intent i) { seedCached = false; emitState(); }
             };
             android.content.IntentFilter f = new android.content.IntentFilter();
             f.addAction(Intent.ACTION_CONFIGURATION_CHANGED);
@@ -256,29 +258,30 @@ public final class CursorBridge {
         });
     }
 
-    private Map<String, Object> stateMap() {
+    private synchronized Map<String, Object> stateMap() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("rev", ++stateRev);
         m.put("ready", store.isReady());
-        int sysLight = 0xFF6750A4, sysDark = 0xFF8E7CC3;
-        try {
-            // Android 12+ dynamic color: system_accent1_500 is the user's wallpaper-derived
-            // accent; fall back to the wallpaper's dominant colors if the theme has none.
-            sysLight = ctx.getColor(android.R.color.system_accent1_500);
-            sysDark = ctx.getColor(android.R.color.system_accent1_200);
-        } catch (Throwable ignored) {}
-        try {
-            if (Build.VERSION.SDK_INT >= 31 && sysLight == 0xFF6750A4) {
-                android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(ctx);
-                android.app.WallpaperColors wc = wm.getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM);
-                if (wc != null) {
-                    int primary = wc.getPrimaryColor() != null ? wc.getPrimaryColor().toArgb() : 0;
-                    int secondary = wc.getSecondaryColor() != null ? wc.getSecondaryColor().toArgb() : 0;
-                    if (primary != 0) sysLight = primary;
-                    if (secondary != 0) sysDark = secondary;
+        int sysLight = cachedSysLight, sysDark = cachedSysDark;
+        if (!seedCached) {
+            try {
+                sysLight = ctx.getColor(android.R.color.system_accent1_500);
+                sysDark = ctx.getColor(android.R.color.system_accent1_200);
+            } catch (Throwable ignored) {}
+            try {
+                if (Build.VERSION.SDK_INT >= 31 && sysLight == 0xFF6750A4) {
+                    android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(ctx);
+                    android.app.WallpaperColors wc = wm.getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM);
+                    if (wc != null) {
+                        int primary = wc.getPrimaryColor() != null ? wc.getPrimaryColor().toArgb() : 0;
+                        int secondary = wc.getSecondaryColor() != null ? wc.getSecondaryColor().toArgb() : 0;
+                        if (primary != 0) sysLight = primary;
+                        if (secondary != 0) sysDark = secondary;
+                    }
                 }
-            }
-        } catch (Throwable ignored) {}
+            } catch (Throwable ignored) {}
+            cachedSysLight = sysLight; cachedSysDark = sysDark; seedCached = true;
+        }
         m.put("systemLightSeed", sysLight);
         m.put("systemDarkSeed", sysDark);
         m.put("monet", settingMonet);
@@ -333,7 +336,13 @@ public final class CursorBridge {
         ensureStarted();
         try {
             switch (call.method) {
-                case "getState": result.success(stateMap()); break;
+                case "getState": {
+                    // Build the state off the UI thread: it touches files and
+                    // the wallpaper service, which used to delay first frame.
+                    final String method = call.method;
+                    runAsync(result, () -> stateMap());
+                    break;
+                }
                 case "save": {
                     Map<?, ?> a = call.arguments instanceof Map ? (Map<?, ?>) call.arguments : new HashMap<>();
                     if (a.get("enabled") instanceof Boolean) config.enabled = (Boolean) a.get("enabled");
@@ -502,9 +511,15 @@ public final class CursorBridge {
                 case "previewAll": {
                     Map<?, ?> a = (Map<?, ?>) call.arguments;
                     final int size = a.get("size") instanceof Number ? ((Number) a.get("size")).intValue() : 48;
+                    final java.util.Set<String> wanted = new java.util.HashSet<>();
+                    Object rawKeys = a.get("keys");
+                    if (rawKeys instanceof List) {
+                        for (Object o : (List<?>) rawKeys) if (o instanceof String) wanted.add((String) o);
+                    }
                     runAsync(result, () -> {
                         final List<Map<String, Object>> all = new ArrayList<>();
                         for (CursorRoles.Role r : CursorRoles.ROLES) {
+                            if (!wanted.isEmpty() && !wanted.contains(r.key)) continue;
                             List<Map<String, Object>> frames = renderRoleFrames(r.key, size);
                             if (frames.size() > 4) {
                                 // Preview only needs a short loop; fewer frames keep the

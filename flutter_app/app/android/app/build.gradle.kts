@@ -61,6 +61,16 @@ flutter {
     source = "../.."
 }
 
+android {
+    packaging {
+        jniLibs {
+            // Vulkan validation layer is a debug-only engine artifact (~15 MB)
+            // and is never needed by the module or Flutter runtime.
+            excludes += "**/libVkLayer_khronos_validation.so"
+        }
+    }
+}
+
 dependencies {
     // api.jar is provided by LSPosed at runtime (like the v2.22 build script,
     // where it was only a d8 classpath entry). Packaging it into the module

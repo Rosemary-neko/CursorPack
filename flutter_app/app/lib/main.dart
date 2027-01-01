@@ -147,16 +147,7 @@ class _CursorPackAppState extends State<CursorPackApp> {
       },
       home: const HomePage(),
     );
-    return ColoredBox(
-      color: pageColor,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0.0, end: 1.0),
-        duration: const Duration(milliseconds: 320),
-        curve: Curves.easeOut,
-        builder: (ctx, t, child) => Opacity(opacity: t, child: child),
-        child: app,
-      ),
-    );
+    return ColoredBox(color: pageColor, child: app);
   }
 }
 
@@ -181,6 +172,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int _rev = 0;
   int _tab = 0;
   bool _busy = false;
+  final List<bool> _visited = List<bool>.filled(4, false);
   bool _monet = true;
   int _accent = 0xFF6750A4;
   String _colorStyle = 'vivid';
@@ -416,27 +408,37 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
     final bottomPad = p.NavigationDock.insetOf(context);
-    final pages = [
-      _buildDashboard(context, bottomPad),
-      _buildThemes(context, bottomPad),
-      _buildRoles(context, bottomPad),
-      _buildSystem(context, bottomPad),
+    _visited[_tab] = true;
+    final pages = <Widget?>[
+      _visited[0] ? _buildDashboard(context, bottomPad) : null,
+      _visited[1] ? _buildThemes(context, bottomPad) : null,
+      _visited[2] ? _buildRoles(context, bottomPad) : null,
+      _visited[3] ? _buildSystem(context, bottomPad) : null,
     ];
     return p.Surface(
       color: p.SurfaceLevel.page.colorOf(cs),
       child: Stack(children: [
         Positioned.fill(
-          child: IndexedStack(index: _tab, children: [
-            for (var i = 0; i < pages.length; i++)
-              MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  padding: MediaQuery.of(context).padding.copyWith(
-                        bottom: MediaQuery.of(context).padding.bottom + (i == _tab ? p.NavigationDock.insetOf(context) : 0),
-                      ),
-                ),
-                child: pages[i],
-              ),
-          ]),
+          // Build each page only the first time it is opened, then keep it
+          // alive in an IndexedStack. Startup no longer builds all four tabs
+          // (and all role thumbnails), while switching back stays instant.
+          child: IndexedStack(
+            index: _tab,
+            children: [
+              for (var i = 0; i < 4; i++)
+                _visited[i]
+                    ? MediaQuery(
+                        data: MediaQuery.of(context).copyWith(
+                          padding: MediaQuery.of(context).padding.copyWith(
+                            bottom: MediaQuery.of(context).padding.bottom +
+                                (i == _tab ? p.NavigationDock.insetOf(context) : 0),
+                          ),
+                        ),
+                        child: pages[i]!,
+                      )
+                    : const SizedBox.shrink(),
+            ],
+          ),
         ),
         PositionedDirectional(
           start: 0, end: 0, bottom: 0,
@@ -450,7 +452,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             selectedIndex: _tab,
             onSelected: (i) {
               setState(() => _tab = i);
-              if (i == 0) { _refresh(); _previewTick.value++; }
+              if (i == 0) _refresh();
             },
           )),
         ),
@@ -561,7 +563,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final on = ok ? cs.onPrimary : cs.onError;
     final title = !_ready ? '未连接' : (!_enabled ? '已停用' : '工作中');
     final sub = _ready
-        ? '版本 3.0.12 · system_server ${_enabled ? '实时生效' : '已暂停'}'
+        ? '版本 3.0.14 · system_server ${_enabled ? '实时生效' : '已暂停'}'
         : '请在 LSPosed 中启用模块并勾选「系统框架」';
     final heroGradient = LinearGradient(
       begin: Alignment.topLeft, end: Alignment.bottomRight,
@@ -576,23 +578,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       padding: const EdgeInsets.all(22),
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned(
-          right: -40, top: -40,
+          right: 8, top: 6,
           child: IgnorePointer(
-            child: Container(
-              width: 190, height: 190,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: on.withValues(alpha: 0.10), width: 22),
-              ),
-              child: Center(
-                child: Container(
-                  width: 110, height: 110,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: on.withValues(alpha: 0.10), width: 18),
-                  ),
-                ),
-              ),
+            child: Image.asset(
+              'assets/pointer_ornament.png',
+              width: 118,
+              height: 118,
+              color: on.withValues(alpha: 0.22),
+              filterQuality: FilterQuality.medium,
             ),
           ),
         ),
@@ -1147,7 +1140,7 @@ class _PreviewCardState extends State<_PreviewCard> {
     if (showLoading && mounted && _frames.isEmpty) setState(() => _loading = true);
     final out = <String, List<Map<String, dynamic>>>{};
     try {
-      final all = await CursorPackBridge.previewAll(64).timeout(const Duration(seconds: 5));
+      final all = await CursorPackBridge.previewAll(64, keys: _keys.take(12).toList()).timeout(const Duration(seconds: 5));
       for (final item in all) {
         final k = item['key'] as String?;
         final raw = item['frames'];
